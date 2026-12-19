@@ -110,8 +110,10 @@ const page = ARTIFACT
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>A Song of Ice and Monsters</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0c12">
+<title>Throne Bound</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,600;0,700;1,400&family=Cinzel:wght@500;700&display=swap">
 <style>
 ${css}
 </style>
@@ -128,9 +130,10 @@ ${entry}
 async function artifactPage({ body: markup, importMap: map, entry: boot }) {
   const shell = await readFile(join(ROOT, 'tools/artifact-shell.html'), 'utf8');
   return shell
-    .replace('<!--GAME-->', markup)
-    .replace('<!--IMPORTMAP-->', map)
-    .replace('<!--ENTRY-->', boot);
+    .replace('<!--CSS-->', () => css)
+    .replace('<!--GAME-->', () => markup)
+    .replace('<!--IMPORTMAP-->', () => map)
+    .replace('<!--ENTRY-->', () => boot);
 }
 
 await writeFile(OUT, page, 'utf8');

@@ -26,16 +26,26 @@ class Input {
     this.heldFor = new Map();
     this.repeated = new Set();
     this.anyKeyHit = false;
+    /* Touch walking. A route tapped out on the painted world steers through
+       here, as if a direction were held, so every rule a step obeys - turning
+       first, ledges, boarding, warps, the grass - still applies. `assist` is
+       an action held on the player's behalf (running a long way). */
+    this.steer = null;
+    this.assist = new Set();
   }
 
   attach(target = window) {
+    // Typing into a real text field (a name) is not playing the game.
+    const typing = (e) => e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA';
     target.addEventListener('keydown', (e) => {
+      if (typing(e)) return;
       const action = KEY_MAP[e.code];
       if (!action) return;
       e.preventDefault();
       if (!e.repeat) this.press(action);
     });
     target.addEventListener('keyup', (e) => {
+      if (typing(e)) return;
       const action = KEY_MAP[e.code];
       if (!action) return;
       e.preventDefault();
@@ -100,7 +110,7 @@ class Input {
     this.anyKeyHit = false;
   }
 
-  held(action) { return this.down.has(action); }
+  held(action) { return this.down.has(action) || this.assist.has(action); }
   pressed(action) { return this.justPressed.has(action); }
   /** True on the initial press and again while the key auto-repeats. */
   repeat(action) { return this.justPressed.has(action) || this.repeated.has(action); }
@@ -117,7 +127,7 @@ class Input {
     for (const dir of ['up', 'down', 'left', 'right']) {
       if (this.justPressed.has(dir)) return dir;
     }
-    return null;
+    return this.steer;
   }
 }
 

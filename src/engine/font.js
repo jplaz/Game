@@ -175,7 +175,45 @@ export function charWidth(char) {
   return (compiled.get(char) ?? compiled.get(' ')).advance;
 }
 
+/* Set in a real face.
+ *
+ * The board is drawn scaled up several times on a phone, where the pixel font
+ * turns to bricks. With smooth type on, text is set in a book face at the same
+ * size the pixel font occupies, measured by the face itself, so wrapping and
+ * every layout that asks measure() still fits. The cartridge exporter reads
+ * the pixel glyphs and never turns this on. */
+const FACE = '"Alegreya", "Iowan Old Style", Georgia, serif';
+const FACE_SIZE = 9.6;
+let smooth = false;
+let measurer = null;
+const widths = new Map();
+
+export function setSmoothText(on) {
+  smooth = Boolean(on) && typeof document !== 'undefined';
+  widths.clear();
+}
+
+export function smoothText() {
+  return smooth;
+}
+
+function faceWidth(text) {
+  let w = widths.get(text);
+  if (w !== undefined) return w;
+  if (!measurer) measurer = document.createElement('canvas').getContext('2d');
+  measurer.font = `${FACE_SIZE}px ${FACE}`;
+  w = measurer.measureText(text).width;
+  if (widths.size > 4000) widths.clear();
+  widths.set(text, w);
+  return w;
+}
+
 export function measure(text) {
+  if (smooth) {
+    let widest = 0;
+    for (const line of normaliseText(text).split('\n')) widest = Math.max(widest, faceWidth(line));
+    return Math.ceil(widest);
+  }
   let widest = 0;
   let line = 0;
   for (const char of normaliseText(text)) {
@@ -198,6 +236,7 @@ export function drawText(ctx, text, x, y, {
   shadow = '#585868',
   maxChars = Infinity,
 } = {}) {
+  if (smooth) return drawFace(ctx, text, x, y, color, shadow, maxChars);
   let cursorX = x;
   let cursorY = y;
   let drawn = 0;
@@ -219,6 +258,32 @@ export function drawText(ctx, text, x, y, {
     drawn++;
   }
   return cursorX;
+}
+
+function drawFace(ctx, text, x, y, color, shadow, maxChars) {
+  const lines = normaliseText(text).split('\n');
+  let left = maxChars;
+  let endX = x;
+  ctx.save();
+  ctx.font = `${FACE_SIZE}px ${FACE}`;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  for (let i = 0; i < lines.length && left > 0; i++) {
+    const shown = lines[i].slice(0, Math.max(0, left));
+    left -= lines[i].length + 1;
+    const baseline = y + 7 + i * LINE_HEIGHT;
+    if (shadow) {
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = shadow;
+      ctx.fillText(shown, x + 0.45, baseline + 0.45);
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(shown, x, baseline);
+    endX = x + faceWidth(shown);
+  }
+  ctx.restore();
+  return endX;
 }
 
 function paintGlyph(ctx, glyph, x, y, color) {

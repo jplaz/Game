@@ -29,6 +29,18 @@ export class NamePad {
     this.cursor = { row: 0, col: 0 };
     this.time = 0;
     this.done = false;
+    this.submitted = false;
+  }
+
+  /** A name typed on the phone's own keyboard, kept to the letters the pad has. */
+  submit(name) {
+    this.name = NamePad.clean(name);
+    this.submitted = true;
+  }
+
+  static clean(name) {
+    const allowed = new Set(LETTER_ROWS.join(''));
+    return [...String(name ?? '')].filter((c) => allowed.has(c)).join('').replace(/\s+/g, ' ').slice(0, MAX_NAME);
   }
 
   update(dt) {
@@ -43,6 +55,11 @@ export class NamePad {
      * a coin-flip to leave a long enough gap. A pad that has given its answer
      * has nothing more to say. */
     if (this.done) return null;
+    if (this.submitted) {
+      audio.sfx('confirm');
+      this.done = true;
+      return this.name.trim() || this.fallback;
+    }
     this.time += dt;
     const rows = LETTER_ROWS;
 

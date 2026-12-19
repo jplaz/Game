@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 
-const ROOT = resolve(process.cwd());
+const ROOT = resolve(process.argv[2] ?? process.cwd());
 const PORT = Number(process.env.PORT ?? 8080);
 
 const MIME = {

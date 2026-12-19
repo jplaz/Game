@@ -1,0 +1,66 @@
+/*
+ * The Secret Garden's palette: sage, dusty rose, lavender, warm ivory, muted gold, soft
+ * blue, earthy brown and natural greens. Every piece of art takes its colours from here.
+ */
+export const P = {
+  // paper and light
+  ivory: "#f7f0e1",
+  paper: "#f2e8d5",
+  cream: "#fbf6ea",
+  // greens
+  grass: "#a7bd8c",
+  grassLight: "#c2d3a4",
+  grassDeep: "#87a172",
+  grassDark: "#5f7c52",
+  sage: "#9db592",
+  sageDeep: "#6f8f68",
+  moss: "#8aa063",
+  leaf: "#7fa06a",
+  leafDeep: "#557a4b",
+  leafDark: "#3f5f3b",
+  hedge: "#5d8058",
+  hedgeDeep: "#41613f",
+  // flowers
+  rose: "#dea3a7",
+  roseDeep: "#b9727c",
+  blush: "#f1cdc6",
+  coral: "#e39a85",
+  poppy: "#d9705e",
+  lavender: "#b9a8d8",
+  lavenderDeep: "#8c79b8",
+  lilac: "#cdbbe3",
+  gold: "#dcbb6c",
+  goldDeep: "#b8944a",
+  butter: "#f3df9a",
+  sky: "#a9c6df",
+  skyDeep: "#7ea4c6",
+  forget: "#8fb3e0",
+  white: "#fbf8f1",
+  // water
+  water: "#93bcc6",
+  waterDeep: "#6b9aab",
+  waterDark: "#4f7d8f",
+  // earth, stone and wood
+  soil: "#7c5c45",
+  soilDeep: "#5e4433",
+  soilLight: "#9a7a5e",
+  earth: "#b99a77",
+  sand: "#e2d2b4",
+  stone: "#d9d0c1",
+  stoneDeep: "#b6aa98",
+  stoneDark: "#8f8474",
+  wall: "#eee2c9",
+  wallDeep: "#d8c4a1",
+  wood: "#a8805b",
+  woodDeep: "#7c5b3f",
+  woodDark: "#5d4330",
+  thatch: "#caa266",
+  thatchDeep: "#9d7744",
+  thatchDark: "#7a5a33",
+  door: "#7f9c86",
+  ink: "#4a3f35",
+  // creatures
+  catGinger: "#d89a62",
+  bunny: "#c9b59e",
+  robin: "#d77a55",
+} as const;

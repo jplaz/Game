@@ -1,16 +1,17 @@
 {
-  "name": "iron-throne-emerald",
+  "name": "throne-bound",
   "version": "1.0.0",
-  "description": "A Game of Thrones flavoured, Pokemon Emerald style monster-collecting RPG that runs entirely in the browser.",
+  "description": "Throne Bound: a Game of Thrones flavoured adventure on Bloom's engine, painted, tap to walk, phone first.",
   "type": "module",
   "scripts": {
-    "start": "node serve.js",
-    "serve": "node serve.js",
-    "validate": "node tools/validate.mjs",
-    "playtest": "node tools/playtest.mjs",
-    "lint": "eslint --no-config-lookup -c tools/lint.config.mjs src tools gba/export.mjs",
-    "drivers": "for d in thechain thecounter thedragon thedraw thefates theforge themenu pastfifty thefind therelic lastact comeback scenegates theeast thehall thelamp thelarder theopening thering theseats theshingle theswitch thewear thewinter; do node tools/$d.mjs > /dev/null || { echo \"BAD $d\"; exit 1; }; echo \"ok  $d\"; done",
-    "check": "npm run lint && npm run validate && node tools/checkmaps.mjs && node tools/checkstarts.mjs && npm run drivers"
+    "build": "node tools/build.mjs",
+    "typecheck": "tsc -p .",
+    "start": "node tools/build.mjs && node serve.js dist",
+    "rom:validate": "node tools/validate.mjs",
+    "rom:playtest": "node tools/playtest.mjs",
+    "rom:lint": "eslint --no-config-lookup -c tools/lint.config.mjs src tools gba/export.mjs",
+    "rom:drivers": "for d in thechain thecounter thedragon thedraw thefates theforge themenu pastfifty thefind therelic lastact comeback scenegates theeast thehall thelamp thelarder theopening thering theseats theshingle theswitch thewear thewinter; do node tools/$d.mjs > /dev/null || { echo \"BAD $d\"; exit 1; }; echo \"ok  $d\"; done",
+    "rom:check": "npm run rom:lint && npm run rom:validate && node tools/checkmaps.mjs && node tools/checkstarts.mjs && npm run rom:drivers"
   },
   "keywords": [
     "game",
@@ -19,5 +20,9 @@
     "pixel-art"
   ],
   "license": "MIT",
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.3"
+  }
 }

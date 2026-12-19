@@ -1,4 +1,30 @@
-# A Song of Ice and Monsters
+# Throne Bound
+
+A Game of Thrones flavoured adventure for the browser, phone first: a painted world you walk
+around by tapping, people to talk to, choices the great houses remember, fights that happen right
+where you stand, and beasts that ride with you (and, if they fall, are gone).
+
+It's built on Bloom's engine and art (the garden game: `bloom/`, copied in, with small patches),
+with Westeros on top of it in `throne/`: Winterfell's yard, halls and godswood, the Wolfswood,
+the people, the story, the fights and the beasts.
+
+```bash
+npm install
+npm start          # builds into dist/ and serves it on http://localhost:8080
+npm run build      # just the build: dist/index.html + dist/game.js, and dist/artifact.html (one file)
+npm run typecheck
+```
+
+GitHub Pages builds and serves `dist/` on every push (`.github/workflows/pages.yml`).
+
+---
+
+## The cartridge (the earlier game)
+
+What follows is the earlier Throne Bound: the Pokémon-Emerald-style browser game (`src/`,
+`index.html`) and the Game Boy Advance cartridge (`gba/`). They're kept for reference; the story's
+vision carries on in the new game.
+
 
 A Game-of-Thrones-flavoured, Pokémon-Emerald-style monster-collecting RPG that runs
 entirely in a browser. No engine, no build step, no assets to download — every sprite,

@@ -1,9 +1,7 @@
 # Publishes the game to GitHub Pages.
 #
-# There is no build step — the whole thing is plain ES modules and hand-drawn
-# art generated at load time — so this uploads the repository as it stands and
-# Pages serves it over https, which is all the game needs (ES modules will not
-# load from file://).
+# Throne Bound is TypeScript (throne/, on Bloom's engine in bloom/), bundled by
+# esbuild into one script: tools/build.mjs writes dist/, and dist/ is the site.
 
 name: Deploy to GitHub Pages
 
@@ -28,13 +26,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check the world data is intact
-        run: node tools/validate.mjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build
+        run: |
+          npm ci
+          npx tsc -p .
+          node tools/build.mjs
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: dist
 
   deploy:
     needs: build

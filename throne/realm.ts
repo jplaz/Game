@@ -6,7 +6,7 @@
 import type { Exit } from "../bloom/content/areas/types";
 import type { Place } from "./place";
 import type { Save } from "./save";
-import type { Book, Scene, Story } from "./story";
+import type { Book, Guide, Scene, Story } from "./story";
 import { BY_SEA, days, openMap, type Stop, type StopId } from "./travel";
 import { WINTERFELL } from "./areas/winterfell";
 import { RIVERLANDS } from "./areas/riverlands";
@@ -234,6 +234,65 @@ const REST: Record<string, string> = {
 
 const TALES: readonly Tale[] = [RIVER_TALE, WEST_TALE, SOUTH_TALE, CROWN_TALE];
 
+// ---------------------------------------------------------------------------------------------
+// Where the tale stands (the menu's Tale page)
+
+/** Who holds each sigil, where, and which stop on the road that is. */
+const HELD: Record<string, { by: string; at: string; stop: StopId; opens: string }> = {
+  wolf: { by: "Lord Eddard Stark", at: "the Great Keep at Winterfell", stop: "winterfell", opens: "" },
+  trout: { by: "Lady Catelyn Stark", at: "Riverrun", stop: "riverrun", opens: "" },
+  falcon: { by: "Bronze Yohn Royce", at: "the Bloody Gate, in the Vale", stop: "vale", opens: "once you hold the Trout Sigil" },
+  lion: { by: "Ser Jaime Lannister", at: "Lannisport, under the Rock", stop: "lannisport", opens: "once you hold the Trout Sigil" },
+  rose: { by: "Lord Randyll Tarly", at: "Highgarden", stop: "highgarden", opens: "once you hold the Lion Sigil, or any three" },
+  kraken: { by: "Yara Greyjoy", at: "Pyke, by ship from Lannisport", stop: "pyke", opens: "once you hold the Lion Sigil" },
+  viper: { by: "Prince Oberyn Martell", at: "the Water Gardens at Sunspear", stop: "sunspear", opens: "once you hold four sigils" },
+  stag: { by: "Lord Stannis Baratheon", at: "Storm's End", stop: "stormsend", opens: "once you hold four sigils" },
+  dragon: { by: "Ser Barristan Selmy, for his queen", at: "Dragonstone, by boat", stop: "dragonstone", opens: "once you hold five sigils" },
+};
+
+/** The next step on the Grey Chain (and before it, on the way out of Winterfell). */
+function nextStep(s: Save): string {
+  const f = s.flags;
+  const n = s.sigils.length;
+  if (f.crowned === "throne") return "The tale is told: you sit the Iron Throne. The realm is yours to ride, and to keep.";
+  if (f.crowned === "hand") return "The tale is told: you wear the Hand's chain. The realm is yours to ride, and to mend.";
+  if (f.crowned) return "The tale is told: you laid the sigils down and rode north. The realm is yours to ride.";
+  if (!f.heardTheRaven) return "Go down into the yard. Something has come from the Wall, and everyone is talking about it.";
+  if (!f.rider) return "Climb to Maester Luwin's turret. He has a rider in mind, and it is you.";
+  if (!holds(s, "wolf")) return "Lord Eddard is in the Great Keep. Win the Wolf Sigil from him, and his leave to ride south.";
+  if (!f.joryBeaten) return "Jory keeps the south gate. Get past him, and the Wolfswood and the road south are open.";
+  if (!holds(s, "trout")) return "Take the road south, out of the Wolfswood, to Riverrun. Lady Catelyn holds the Trout Sigil.";
+  if (!f.hill) {
+    return f.sawTheBurning
+      ? "Wren is waiting at the hill above Millford. Go into the working, and see what the grey wagons were loading."
+      : "Ride the gold road west to Millford, where the smoke has been rising for a week.";
+  }
+  if (!f.carters) return "Wren has gone ahead to the Crossroads Inn. Find her in the corner, with her tallies.";
+  if (!f.roost) return "Find the Whispering Cave on the Riverlands road, where the ravens fly in and don't fly out.";
+  if (!f.greyLetter) return "Ride on from the cave. Word of what you found there will travel faster than you do.";
+  if (!f.offered) return "The grey letter names the Milestone on the kingsroad, a day north of King's Landing. Somebody will be waiting.";
+  if (!f.birdTaken) return "You took the grey gold. Ride on: it will not be the last you hear of the man in good boots.";
+  if (!f.hole) return "Little Bird has been taken. She is in the robbers' hole by the Milestone, on the kingsroad.";
+  if (!f.metTheSpider) return "In King's Landing, Lord Varys has been wanting a word. He walks the yard of the Red Keep.";
+  if (!f.chainEnd && n < 9) return "Varys points you to the Grand Maester's warm room, through the maesters' hall in the Red Keep.";
+  if (n < 9) return `Win the rest of the nine sigils: you hold ${n}. The throne room opens to nine.`;
+  return "Nine sigils. Ride to King's Landing, and go into the throne room.";
+}
+
+function guide(s: Save): Guide {
+  const where: Record<string, string> = {};
+  for (const [id, h] of Object.entries(HELD)) {
+    if (holds(s, id)) continue;
+    const stop = stopOf(h.stop);
+    where[id] = !stop || stop.known(s) ? `${h.by}, at ${h.at}.` : `Not on your map yet: it opens ${h.opens}.`;
+  }
+  const f = s.flags;
+  let also: string | undefined;
+  if (s.sigils.length >= 4 && f.rider && !f.recalled && !f.crowned) also = "Maester Luwin may have something to tell you, if you are ever back in his turret at Winterfell.";
+  else if (holds(s, "trout") && !f.vymanTold) also = "Maester Vyman at Riverrun has been counting ravens. He would like someone to tell.";
+  return { now: nextStep(s), also, where };
+}
+
 export const REALM_BOOK: Book = {
   scenes: Object.assign({}, NORTH.scenes, ...TALES.map((t) => t.scenes)),
   marks: Object.assign({}, NORTH.marks, ...TALES.map((t) => t.marks ?? {})),
@@ -257,4 +316,5 @@ export const REALM_BOOK: Book = {
     return NORTH.arrive?.(st, place, first);
   },
   sigils: NORTH.sigils,
+  guide,
 };

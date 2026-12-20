@@ -59,7 +59,11 @@ function boot() {
       s.flags.heardTheRaven = true;
       s.flags.rider = true;
     }
-    for (const f of (hash.get("flags") ?? "").split(",").filter(Boolean)) s.flags[f] = true;
+    for (const f of (hash.get("flags") ?? "").split(",").filter(Boolean)) {
+      // (A flag with a value: name:value.)
+      const [k, v] = f.split(":");
+      if (k) s.flags[k] = v ?? true;
+    }
     for (const g of (hash.get("sigils") ?? "").split(",").filter(Boolean)) s.sigils.push(g);
     if (hash.has("quiet")) s.seen = Object.keys(WORLD);
     if (hash.has("level")) s.level = Number(hash.get("level"));

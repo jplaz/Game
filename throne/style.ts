@@ -133,6 +133,14 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .sig div { aspect-ratio: 1; border-radius: 12px; display: grid; place-items: center; text-align: center; font-family: Cinzel, Georgia, serif; font-size: 11px; padding: 6px; border: 1px dashed rgba(140,105,55,.45); color: #9a8670; }
 .sig div.won { border: 1px solid #8a6a3a; background: radial-gradient(circle, #fff6dc, #ead7a6); color: #3a2a1d; }
+.sig div { grid-template-rows: auto auto; align-content: center; gap: 7px; }
+.sig div canvas { width: 50px; height: 56px; filter: drop-shadow(0 1px 1.5px rgba(60,40,20,.35)); }
+.sig div b { font-size: 26px; font-weight: 700; color: #b9a283; height: 56px; display: grid; place-items: center; font-family: Cinzel, Georgia, serif; }
+.sig div span { line-height: 1.15; }
+.sheet .now { border: 1px solid rgba(140,105,55,.45); background: linear-gradient(180deg, rgba(255,246,220,.75), rgba(234,215,166,.55)); border-radius: 12px; padding: 10px 14px 12px; margin: 2px 0 12px; font-size: 16.5px; line-height: 1.4; color: #2f2318; }
+.sheet .now .k { font-family: Cinzel, Georgia, serif; font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase; color: #8a6a3a; margin-bottom: 3px; }
+.sheet .also { color: var(--muted); font-style: italic; font-size: 14.5px; margin: -4px 2px 12px; }
+.sheet .where { margin-top: 10px; }
 .close { position: absolute; right: 14px; top: 12px; width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.06); font-size: 20px; color: #5a4532; }
 .bars2 { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; font-size: 14px; }
 .bars2 .bar { max-width: none; background: rgba(0,0,0,.12); }

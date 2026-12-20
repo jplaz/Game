@@ -7,7 +7,7 @@ import { sfx } from "../bloom/audio/audio";
 import type { Exit } from "../bloom/content/areas/types";
 import { faceTo, heightOf, ownActor, personActor, syncBeast, type Actor } from "./actors";
 import { Fight, foeStats, myPower, type FightOpts, type FightResult } from "./fight";
-import type { Arm } from "./art/garb";
+import { drawSigil, type Arm, type Sigil } from "./art/garb";
 import type { Game, Hooks } from "./game";
 import { KIND, WAY, WAYS, maxHpOf, newBeast, suggestName, type BeastKind, type BeastRec, type Way } from "./pack";
 import type { Person, Piece, Place } from "./place";
@@ -27,7 +27,49 @@ export type Book = {
   arrive?: (st: Story, place: Place, first: boolean) => Promise<void> | void;
   /** The sigils there are to win, in order. */
   sigils: readonly { id: string; name: string; house: string }[];
+  /** Where the tale stands (the menu's Tale page): what to do next, and where each sigil is held. */
+  guide?: (s: Save) => Guide;
 };
+
+export type Guide = {
+  /** The next step, in a line or two. */
+  now: string;
+  /** Something else worth doing, if there is something. */
+  also?: string;
+  /** For each sigil you don't hold yet: who holds it and where (or what puts it on your map). */
+  where: Record<string, string>;
+};
+
+/** The sigils as the art draws them, on their house's field (for the Tale page). */
+const SIGIL_ART: Record<string, [Sigil, string, string]> = {
+  wolf: ["wolf", "#e9e6df", "#5b6168"],
+  trout: ["fish", "#3a6694", "#dfe4ea"],
+  falcon: ["falcon", "#5d8fc4", "#f4f6f8"],
+  lion: ["lion", "#a3262d", "#e6c25e"],
+  rose: ["rose", "#3f7f45", "#e8d27a"],
+  kraken: ["kraken", "#25272d", "#d9b44a"],
+  viper: ["sun", "#d46f22", "#b8231f"],
+  stag: ["stag", "#d8a92a", "#231b14"],
+  dragon: ["dragon", "#1f1c1c", "#c0241e"],
+};
+
+/** A little shield with a sigil on it. */
+function shield(art: [Sigil, string, string]): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = 84;
+  c.height = 94;
+  const g = c.getContext("2d");
+  if (!g) return c;
+  g.setTransform(2.45, 0, 0, 2.45, 0.35, 0.5);
+  const p = new Path2D("M17 2 L31 6 V17 C31 27 24 33 17 36 C10 33 3 27 3 17 V6 Z");
+  g.fillStyle = art[1];
+  g.fill(p);
+  g.strokeStyle = "#b8934a";
+  g.lineWidth = 1.3;
+  g.stroke(p);
+  drawSigil(g, art[0], 17, 17.5, art[2], 1.75);
+  return c;
+}
 
 export class Story {
   running = 0;
@@ -485,7 +527,7 @@ export class Story {
     this.running++;
     this.game.hold++;
     try {
-      let tab = "you";
+      let tab = this.book.guide ? "tale" : "you";
       const pick = await this.ui.sheet<string>((root, close) => {
         const body = el("div");
         const tabs = el("div", "tabs");
@@ -495,7 +537,7 @@ export class Story {
             ["you", "You"],
             ["beasts", "Beasts"],
             ["satchel", "Satchel"],
-            ["sigils", "Sigils"],
+            ["tale", "Tale"],
             ["game", "Game"],
           ] as const) {
             const t = el("button", `tab${tab === id ? " on" : ""}`, label);
@@ -567,10 +609,40 @@ export class Story {
       arm.append(g);
       return [arm, ...rows];
     }
-    if (tab === "sigils") {
+    if (tab === "tale") {
+      const out: HTMLElement[] = [];
+      const g = this.book.guide?.(s);
+      if (g) {
+        const now = el("div", "now");
+        now.append(el("div", "k", "Now"), el("div", "", g.now));
+        out.push(now);
+        if (g.also) out.push(el("div", "also", g.also));
+      }
       const grid = el("div", "sig");
-      for (const sg of this.book.sigils) grid.append(el("div", s.sigils.includes(sg.id) ? "won" : "", s.sigils.includes(sg.id) ? sg.name : "?"));
-      return [el("div", "sub", "Win the nine sigils of the great houses, and the realm will listen to you."), grid];
+      for (const sg of this.book.sigils) {
+        const won = s.sigils.includes(sg.id);
+        const tile = el("div", won ? "won" : "");
+        const art = SIGIL_ART[sg.id];
+        if (won && art) tile.append(shield(art));
+        else tile.append(el("b", "", "?"));
+        tile.append(el("span", "", won ? sg.house : sg.name.replace(/^The /, "")));
+        grid.append(tile);
+      }
+      out.push(el("h2", "", `The nine sigils · ${s.sigils.length} of 9`), grid);
+      const left = this.book.sigils.filter((sg) => !s.sigils.includes(sg.id));
+      if (g && left.length) {
+        const list = el("div", "where");
+        for (const sg of left) {
+          const row = el("div", "row");
+          const grow = el("div", "grow");
+          grow.append(el("div", "t", sg.name), el("div", "d", g.where[sg.id] ?? ""));
+          row.append(grow);
+          list.append(row);
+        }
+        out.push(list);
+      }
+      if (!left.length) out.push(el("div", "sub", "All nine are yours. The realm is listening."));
+      return out;
     }
     const acts = el("div", "acts");
     const again = el("button", "btn light", "Begin a new tale");

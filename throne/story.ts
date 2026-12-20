@@ -21,8 +21,8 @@ export type Book = {
   scenes: Readonly<Record<string, Scene>>;
   /** Who has something new to say to you: "!" (something for you), "?" (worth a word). */
   marks: Readonly<Record<string, (s: Save) => "!" | "?" | null>>;
-  /** Ways out that ask something of you first: false keeps you here. */
-  gates: Readonly<Record<string, (st: Story, e: Exit) => Promise<boolean>>>;
+  /** Ways out that ask something of you first: false keeps you here; a place sends you there instead (the road, by the map). */
+  gates: Readonly<Record<string, (st: Story, e: Exit) => Promise<boolean | { to: string; arrive: string }>>>;
   /** As you come into a place (its welcome, the first time). */
   arrive?: (st: Story, place: Place, first: boolean) => Promise<void> | void;
   /** The sigils there are to win, in order. */
@@ -330,8 +330,16 @@ export class Story {
     await this.tell("The world goes grey, and then dark.");
     this.s.gold -= lost;
     this.heal();
-    await this.go("turret", "bed");
-    await this.say("Maester Luwin", "Hold still. You were brought in across a horse, which is never how I like to see a rider come home.");
+    // Carried to the last place with a bed in it (Maester Luwin's turret, unless you've ridden further).
+    const rest = String(this.s.flags.restAt ?? "turret:bed");
+    const [place, arrive] = rest.split(":");
+    if (place && place !== "turret" && this.game.world[place]) {
+      await this.go(place, arrive);
+      await this.tell("You come to on a straw pallet, with a cold cloth on your head and somebody's dog asleep on your feet. Whoever found you brought you here, and asked nothing, and has not said who they were.");
+    } else {
+      await this.go("turret", "bed");
+      await this.say("Maester Luwin", "Hold still. You were brought in across a horse, which is never how I like to see a rider come home.");
+    }
     await this.tell(`Somewhere along the way, ${lost.toLocaleString("en-GB")} gold went missing from your purse.`);
   }
 
@@ -384,11 +392,12 @@ export class Story {
 
   private async exit(e: Exit) {
     if (this.running) return;
+    let dest: { to: string; arrive: string } = e;
     const gate = this.book.gates[e.id];
     if (gate) {
       this.running++;
       this.game.hold++;
-      let ok = false;
+      let ok: boolean | { to: string; arrive: string } = false;
       try {
         ok = await gate(this, e);
       } finally {
@@ -396,10 +405,11 @@ export class Story {
         this.game.hold--;
       }
       if (!ok) return;
+      if (typeof ok === "object") dest = ok;
     }
     // Your beasts that stay behind keep to where they are.
     for (const a of this.game.actors) if (a.rec && !a.rec.with) a.rec.at = [a.x, a.y];
-    this.game.go(e.to, e.arrive);
+    this.game.go(dest.to, dest.arrive);
   }
 
   /** Tapped one of your beasts: a scratch behind the ears, along with you or stay, what it's like, its name. */

@@ -54,7 +54,7 @@ const LINEN = "#ece3d0";
 const BLACK_WOOL = "#2f2c2e";
 
 /** A house's sigil, for a surcoat or a shield (drawn small, centered on x, y). */
-export type Sigil = "wolf" | "fish" | "tower" | "kraken" | "lion" | "stag" | "rose" | "sun" | "flayed" | "none";
+export type Sigil = "wolf" | "fish" | "tower" | "kraken" | "lion" | "stag" | "rose" | "sun" | "flayed" | "falcon" | "dragon" | "none";
 
 /** What a look wears on its surcoat and shield: the house's field and charge colors, and its sigil. */
 export type Colors = { field: string; charge: string; sigil: Sigil };
@@ -250,6 +250,68 @@ export function drawSigil(ctx: Ctx, s: Sigil, x: number, y: number, col: string,
     ctx.beginPath();
     ctx.arc(0, -3.2, 1, 0, Math.PI * 2);
     ctx.fill();
+  } else if (s === "falcon") {
+    // The falcon of the Eyrie, rising, its wings up and spread, out of the crescent moon.
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.arc(0, -0.9, 3.4, Math.PI * 0.16, Math.PI * 0.84);
+    ctx.stroke();
+    const f = new Path2D();
+    f.moveTo(0, -3.3);
+    f.lineTo(0.6, -2.5);
+    f.lineTo(0.75, -1.5);
+    f.lineTo(3.9, -3.7);
+    f.lineTo(3.3, -2);
+    f.lineTo(3.7, -1.5);
+    f.lineTo(2.9, -0.9);
+    f.lineTo(3.1, -0.3);
+    f.lineTo(0.8, 0.6);
+    f.lineTo(1.2, 2.3);
+    f.lineTo(0, 1.7);
+    f.lineTo(-1.2, 2.3);
+    f.lineTo(-0.8, 0.6);
+    f.lineTo(-3.1, -0.3);
+    f.lineTo(-2.9, -0.9);
+    f.lineTo(-3.7, -1.5);
+    f.lineTo(-3.3, -2);
+    f.lineTo(-3.9, -3.7);
+    f.lineTo(-0.75, -1.5);
+    f.lineTo(-0.6, -2.5);
+    f.closePath();
+    ctx.fill(f);
+  } else if (s === "dragon") {
+    // The three-headed dragon: a coiled body, a wing raised behind, three necks reaching up and out.
+    const w = new Path2D();
+    w.moveTo(-0.4, 0.2);
+    w.lineTo(-3.9, -2.9);
+    w.lineTo(-3.4, -0.8);
+    w.lineTo(-2.6, -1.3);
+    w.lineTo(-2.3, 0.3);
+    w.lineTo(-1.6, -0.2);
+    w.lineTo(-1.2, 1.2);
+    w.closePath();
+    ctx.fill(w);
+    ctx.beginPath();
+    ctx.ellipse(0.1, 1.5, 1.8, 1.25, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(-1.4, 2.2);
+    ctx.quadraticCurveTo(-3.4, 3.4, -3.6, 1.8);
+    ctx.stroke();
+    for (const [hx, hy, bx] of [
+      [-0.5, -3.4, -0.6],
+      [1.6, -3.1, 0.3],
+      [3.4, -1.4, 0.9],
+    ] as const) {
+      ctx.beginPath();
+      ctx.moveTo(bx, 0.6);
+      ctx.quadraticCurveTo(bx + (hx - bx) * 0.2, (hy + 0.6) * 0.5, hx, hy);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(hx + 0.35, hy, 0.75, 0.48, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.restore();
 }

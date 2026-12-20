@@ -64,6 +64,7 @@ import {
   wallBanner,
 } from "../art/props";
 import type { Person, Piece, Place, Tree } from "../place";
+import { thicken } from "./kit";
 import type { SpriteDef } from "../../bloom/engine/sprites";
 import type { Save } from "../save";
 
@@ -314,7 +315,7 @@ export const yard: Place = {
 // ---------------------------------------------------------------------------------------------
 // Your chamber, up in the guest tower
 
-const chamberRoom = room(12, 9, [5, 6]);
+const chamberRoom = room(12, 14, [5, 6]);
 export const chamber: Place = {
   id: "chamber",
   name: "Your Chamber",
@@ -322,7 +323,7 @@ export const chamber: Place = {
   theme: "inside",
   salt: 11,
   cols: 12,
-  rows: 9,
+  rows: 14,
   terrain: chamberRoom.done(),
   waters: [],
   interior: { floor: "darkboards", wall: "stone" },
@@ -331,9 +332,9 @@ export const chamber: Place = {
   sounds: { fire: 0.6, wind: 0.2 },
   arrivals: {
     start: { tx: 4, ty: 5, facing: 3 },
-    door: { tx: 5, ty: 7, facing: 1 },
+    door: { tx: 5, ty: 12, facing: 1 },
   },
-  exits: [{ id: "chamber-out", to: "yard", tiles: [[5, 8], [6, 8]], name: "the stair down", arrive: "fromChamber" }],
+  exits: [{ id: "chamber-out", to: "yard", tiles: [[5, 13], [6, 13]], name: "the stair down", arrive: "fromChamber" }],
   pieces: [
     put("bed", CHAMBER_BED, 1.5, 3.1, { block: [[1, 3], [2, 3]], look: "Your bed, with three furs on it, and still not quite warm enough." }),
     put("chest", CHEST, 1.5, 4.6, { block: [[1, 4], [2, 4]], look: "Everything you own, which fits in one chest with room to spare." }),
@@ -341,7 +342,12 @@ export const chamber: Place = {
     { id: "books", sprite: BOOKSHELF, x: 4.6 * T, y: 3 * T + 2, tiles: [[4, 3], [5, 3]], look: "Shelves of Maester Luwin's cast-off books. Most of them are about ravens." },
     { id: "window", sprite: castleWindow(1), x: 10.5 * T, y: 3 * T - 6, tiles: [], wall: true, look: "Snow on the sill. Below, the yard is grey and busy, and somebody is already shouting at somebody." },
     { id: "stool", sprite: STOOL, x: 7.5 * T, y: 4.5 * T - 1, tiles: [[7, 4]] },
-    { id: "rug", sprite: pelt(3, "#857767"), x: 6 * T, y: 6.2 * T, tiles: [], flat: true },
+    { id: "rug", sprite: pelt(3, "#857767"), x: 6 * T, y: 6.6 * T, tiles: [], flat: true },
+    { id: "rug-2", sprite: pelt(9, "#6f6458"), x: 6.5 * T, y: 10.4 * T, tiles: [], flat: true },
+    put("writing", DESK, 2.5, 8.6, { block: [[2, 8], [3, 8]], lights: [{ dx: 10, dy: -34, r: 120, strength: 0.55, glow: 0.4 }], look: "A writing desk with a stub of candle, a pot of ink gone thick with cold, and a letter you have started three times." }),
+    put("writing-stool", STOOL, 2.5, 9.7),
+    put("rack", WEAPON_RACK, 9.5, 9, { block: [[9, 9], [10, 9]], look: "A practice sword, a bow with no string, and a space where a real blade should hang." }),
+    put("trunk", CHEST, 9.8, 11.2, { look: "Your riding things: boots, a cloak, a saddlebag that still smells of the road." }),
     sconce("sconce", 3, 2, 40),
   ],
   people: [{ id: "nan", name: "Old Nan", look: LOOKS.nan, at: [7, 4], facing: 0, pose: "sit", perch: { lap: 18, ground: 0 }, talk: "nan" }],
@@ -350,7 +356,7 @@ export const chamber: Place = {
 // ---------------------------------------------------------------------------------------------
 // Maester Luwin's turret
 
-const turretRoom = room(12, 10, [5, 6]);
+const turretRoom = room(12, 14, [5, 6]);
 export const turret: Place = {
   id: "turret",
   name: "Maester Luwin's Turret",
@@ -358,7 +364,7 @@ export const turret: Place = {
   theme: "inside",
   salt: 13,
   cols: 12,
-  rows: 10,
+  rows: 14,
   terrain: turretRoom.done(),
   waters: [],
   interior: { floor: "flag", wall: "stone" },
@@ -366,10 +372,10 @@ export const turret: Place = {
   ambience: { mood: "chamber" },
   sounds: { fire: 0.5 },
   arrivals: {
-    door: { tx: 5, ty: 8, facing: 1 },
+    door: { tx: 5, ty: 12, facing: 1 },
     bed: { tx: 3, ty: 5, facing: 3 },
   },
-  exits: [{ id: "turret-out", to: "yard", tiles: [[5, 9], [6, 9]], name: "the turret door", arrive: "fromTurret" }],
+  exits: [{ id: "turret-out", to: "yard", tiles: [[5, 13], [6, 13]], name: "the turret door", arrive: "fromTurret" }],
   pieces: [
     { id: "books-1", sprite: BOOKSHELF, x: 2 * T, y: 3 * T + 2, tiles: [[1, 3], [2, 3]], look: "The Citadel's histories, two hundred years of weather, and a book on the care of ravens with every page annotated." },
     { id: "books-2", sprite: BOOKSHELF, x: 4.4 * T, y: 3 * T + 2, tiles: [[4, 3], [5, 3]], look: "Star charts, herbals, and a slim book on dragons that somebody has hidden behind the others." },
@@ -378,7 +384,10 @@ export const turret: Place = {
     put("desk", DESK, 6.5, 5, { block: [[6, 5], [7, 5]], look: "Letters, wax, a scale for weighing herbs, and a raven's scroll pinned flat under a candlestick. THEY ARE COMING." }),
     put("bed", CHAMBER_BED, 1.5, 5.2, { block: [[1, 5], [2, 5]], look: "A narrow cot for the sick, and for the stubborn." }),
     put("chest", CHEST, 10, 6, { look: "Locked. Maester's business." }),
-    { id: "rug", sprite: pelt(5, "#8f877c"), x: 6 * T, y: 7.6 * T, tiles: [], flat: true },
+    { id: "rug", sprite: pelt(5, "#8f877c"), x: 6 * T, y: 8.4 * T, tiles: [], flat: true },
+    put("herbs", SACKS, 2, 10, { block: [[2, 10]], look: "Sacks of dried herbs, labelled in Luwin's small hand: feverfew, poppy, tansy, and one marked DO NOT, underlined twice." }),
+    put("stores", barrels(2, 4), 10, 10.4, { block: [[9, 10], [10, 10]], look: "Vinegar, lamp oil, and something for the ravens that you would rather not smell again." }),
+    put("stool", STOOL, 7.5, 10.6),
     sconce("sconce-1", 3.2, 2, 40),
     sconce("sconce-2", 10.6, 2, 40),
   ],
@@ -533,7 +542,7 @@ const godswoodTrees: Tree[] = [
   [7, 11],
 ].map(([tx, ty], i) => ({ id: `pine-${i}`, kind: i % 4 === 1 ? "ancient" : "pine", tx: Math.floor(tx!), ty: Math.floor(ty!) }) as Tree);
 
-export const godswood: Place = {
+export const godswood: Place = thicken({
   id: "godswood",
   name: "The Godswood",
   region: "Winterfell",
@@ -557,7 +566,7 @@ export const godswood: Place = {
   trees: godswoodTrees,
   people: [{ id: "septa", name: "Septa Mordane", look: LOOKS.septa, at: [12, 16], facing: 3, talk: "septa" }],
   beasts: [{ id: "raven-g", kind: "raven", at: [18, 9], roam: 2, name: "A raven" }],
-};
+}, { kinds: ["pine", "pine", "cloudpine", "ancient"], seed: 23, density: 0.2 });
 
 // ---------------------------------------------------------------------------------------------
 // The Wolfswood, south along the road
@@ -602,7 +611,7 @@ const wolfswoodTrees: Tree[] = [];
 /** The wolves in the hollow, until you've seen them off. */
 const wolvesAbout = (s: Save) => !s.flags["beat:wolf-1"] && !s.flags["beat:wolf-2"];
 
-export const wolfswood: Place = {
+export const wolfswood: Place = thicken({
   id: "wolfswood",
   name: "The Wolfswood",
   region: "South of Winterfell",
@@ -641,6 +650,6 @@ export const wolfswood: Place = {
     { id: "wolf-2", kind: "wolf", at: [10, 42], roam: 2, foe: "4", coat: "black", when: wolvesAbout },
   ],
   triggers: [{ tiles: tiles(10, 28, 10, 1), scene: "bandits" }],
-};
+}, { kinds: ["pine", "pine", "pine", "cloudpine", "birch"], seed: 61, density: 0.16 });
 
 export const WINTERFELL: Record<string, Place> = { yard, chamber, turret, hall, keep, godswood, wolfswood };

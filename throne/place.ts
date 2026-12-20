@@ -97,6 +97,11 @@ export type Ambience = {
 export type Place = AreaDef & {
   /** Where this place is, for the place card ("Winterfell", "The North"). */
   region: string;
+  /**
+   * The month it looks like out of doors here (0 = January: the North's deep snow, which is
+   * what a place without one gets). South of the Neck it is autumn, and summer in the far south.
+   */
+  month?: number;
   arrivals: Readonly<Record<string, Arrival>>;
   exits: readonly Exit[];
   pieces: readonly Piece[];

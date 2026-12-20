@@ -24,6 +24,8 @@ export type Actor = {
   moving: boolean;
   /** Where it's walking to next (world units), in order. */
   path: [number, number][];
+  /** Walking where a scene sends it (it doesn't stop to chat on the way). */
+  led?: boolean;
   speed: number;
   look?: Look;
   coat?: Coat;

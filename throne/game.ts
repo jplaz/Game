@@ -11,7 +11,7 @@ import { attachGestures } from "../bloom/engine/input";
 import { Loop } from "../bloom/engine/loop";
 import { CHUNK_PAD, CHUNK_W, chunkCols, chunkRows, groundColor, outdoorLook, paintChunkSteps } from "../bloom/art/terrain";
 import { snowCapSteps } from "../bloom/art/seasons";
-import { seasonLook, CLEAR, type SeasonLook, type Weather } from "../bloom/game/seasons";
+import { lookOfMonth, seasonLook, CLEAR, type SeasonLook, type Weather } from "../bloom/game/seasons";
 import { WeatherFx } from "../bloom/art/weather";
 import { drawBubble, drawEmote, drawParticle, particle, stepParticles, type Particle } from "../bloom/art/fx";
 import { treeSprite } from "../bloom/art/structures";
@@ -27,6 +27,17 @@ import type { Piece, Place } from "./place";
 import type { Fight } from "./fight";
 
 export const TILE = 44;
+
+/** Bloom's camera, kept to the place: never a strip of nothing past any edge (above the bar at the top included). */
+class Cam extends Camera {
+  override clamp() {
+    super.clamp();
+    const centre = this.insetTop + (this.viewH - this.insetTop - this.insetBottom) / 2;
+    const top = centre / this.zoom;
+    const bottom = this.worldH - (this.viewH - centre) / this.zoom;
+    this.y = top <= bottom ? Math.min(Math.max(this.y, top), bottom) : (top + bottom) / 2;
+  }
+}
 /** How many painted chunks of ground to keep at most. */
 const MAX_CHUNKS = 48;
 
@@ -70,7 +81,7 @@ const WINTER: SeasonLook = seasonLook("winter", new Date(2026, 0, 10), false);
 export class Game {
   readonly ctx: CanvasRenderingContext2D;
   dpr = 1;
-  readonly cam = new Camera(1000, 1000, 30);
+  readonly cam = new Cam(1000, 1000, 0);
   readonly sprites: SpriteCache;
   readonly loop: Loop;
   private readonly lights = new Lights();
@@ -182,8 +193,12 @@ export class Game {
     this.cam.viewW = w;
     this.cam.viewH = h;
     this.cam.insetTop = 64;
-    this.cam.insetBottom = 24;
+    this.cam.insetBottom = 0;
     this.sprites.setScale(this.dpr);
+    if (this.place) {
+      this.cam.minZoom = this.fillZoom();
+      this.cam.zoom = Math.max(this.cam.zoom, this.cam.minZoom);
+    }
     this.cam.clamp();
   }
 
@@ -200,7 +215,7 @@ export class Game {
     s.place = id;
     const first = !s.seen.includes(id);
     if (first) s.seen.push(id);
-    this.look = outdoorLook(place, WINTER);
+    this.look = outdoorLook(place, place.month === undefined ? WINTER : lookOfMonth(place.month));
     this.sprites.setVariant(place.theme !== "inside" && place.wintry ? SNOW : null);
     for (const c of this.chunks.values()) {
       c.width = 0;
@@ -211,6 +226,7 @@ export class Game {
     this.warming = null;
     this.particles = [];
     this.floats = [];
+    this.ghosts.clear();
     this.weather.reset();
     this.zoomAim = null;
     this.focus = null;
@@ -236,7 +252,8 @@ export class Game {
     this.populate(was);
 
     this.cam.setWorld(place.cols * TILE, place.rows * TILE);
-    this.cam.zoom = place.theme === "inside" ? 1.2 : 1.05;
+    this.cam.minZoom = this.fillZoom();
+    this.cam.zoom = this.homeZoom();
     this.cam.x = x;
     this.cam.y = y - 20;
     this.cam.clamp();
@@ -344,7 +361,19 @@ export class Game {
       this.following = true;
       if (!pts.length) this.arrived();
     } else if (then) {
-      const check = () => (a.path.length ? requestAnimationFrame(check) : then());
+      // (However it goes, it ends: someone held up longer than this is put where they were going.)
+      const until = performance.now() + 15000;
+      const check = () => {
+        if (!a.path.length) then();
+        else if (performance.now() > until) {
+          const [x, y] = a.path[a.path.length - 1]!;
+          a.x = x;
+          a.y = y;
+          a.path = [];
+          a.moving = false;
+          then();
+        } else requestAnimationFrame(check);
+      };
       requestAnimationFrame(check);
     }
   }
@@ -368,7 +397,12 @@ export class Game {
   walk(a: Actor, tx: number, ty: number, speed?: number): Promise<void> {
     return new Promise((done) => {
       if (speed) a.speed = speed;
-      if (!this.walkTo(a, tx, ty, done)) done();
+      a.led = true;
+      const end = () => {
+        a.led = false;
+        done();
+      };
+      if (!this.walkTo(a, tx, ty, end)) end();
     });
   }
 
@@ -541,11 +575,21 @@ export class Game {
       this.particles.push(particle(kind, x, y, { vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - up, life: 0.5 + Math.random() * 0.5, size: 2 + Math.random() * 2, gravity: 120, ...o }));
     }
   }
+  /** As far out as the view goes here: the place always fills the screen (never a band of dark past its edge). */
+  private fillZoom(): number {
+    const p = this.place;
+    if (!p) return 0.55;
+    return Math.min(1.6, Math.max(0.55, this.cam.viewW / (p.cols * TILE), this.cam.viewH / (p.rows * TILE)));
+  }
+  /** How close the view sits as you walk about: a little closer indoors. */
+  private homeZoom(): number {
+    return Math.max(this.place?.theme === "inside" ? 1.2 : 1.05, this.fillZoom());
+  }
   /** Bring the view in close on a point (a fight), or back to following you (null). */
   frame_on(x: number | null, y = 0, zoom = 1.35) {
     if (x === null) {
       this.focus = null;
-      this.zoomAim = this.place?.theme === "inside" ? 1.2 : 1.05;
+      this.zoomAim = this.homeZoom();
       this.following = true;
       return;
     }
@@ -781,7 +825,7 @@ export class Game {
       return;
     }
     // People: about their business, pausing along the way (and stopping to talk to you).
-    const talking = this.hold > 0 && Math.hypot(a.x - this.me.x, a.y - this.me.y) < TILE * 2.2;
+    const talking = !a.led && this.hold > 0 && Math.hypot(a.x - this.me.x, a.y - this.me.y) < TILE * 2.2;
     if (a.route && a.route.length && !talking) {
       if (!a.path.length) {
         a.wait -= dt;
@@ -944,14 +988,25 @@ export class Game {
       if (p.flat || p.wall || p.over) continue;
       const s = p.sprite;
       if (p.x - s.ax > v.x1 || p.x - s.ax + s.w < v.x0 || p.y - s.ay > v.y1 || p.y - s.ay + s.h < v.y0) continue;
-      ds.push({ y: p.y, draw: () => this.stampPiece(p, v) });
+      ds.push({ y: p.y, draw: () => this.stampPiece(p, v, this.ghostOf(p, p.x, p.y, s)) });
     }
     for (const t of this.place.trees ?? []) {
       const x = t.tx * TILE + TILE / 2;
       const y = t.ty * TILE + TILE - 6;
       const s = treeSprite(t.kind, this.look);
       if (x - s.ax > v.x1 || x - s.ax + s.w < v.x0 || y - s.ay > v.y1 || y - s.ay + s.h < v.y0) continue;
-      ds.push({ y, draw: () => this.sprites.stamp(ctx, s, x, y) });
+      ds.push({
+        y,
+        draw: () => {
+          const a = this.ghostOf(t, x, y, s);
+          if (a < 0.99) {
+            ctx.save();
+            ctx.globalAlpha = a;
+            this.sprites.stamp(ctx, s, x, y);
+            ctx.restore();
+          } else this.sprites.stamp(ctx, s, x, y);
+        },
+      });
     }
     for (const a of this.actors) {
       if (a.x < v.x0 - 60 || a.x > v.x1 + 60 || a.y < v.y0 - 80 || a.y > v.y1 + 80) continue;
@@ -1039,11 +1094,35 @@ export class Game {
     this.ctx.drawImage(c, 0, 0);
   }
 
-  private stampPiece(p: Piece, v: { x0: number; y0: number; x1: number; y1: number }) {
+  private stampPiece(p: Piece, v: { x0: number; y0: number; x1: number; y1: number }, alpha = 1) {
     const s: SpriteDef = p.sprite;
     if (p.x - s.ax > v.x1 || p.x - s.ax + s.w < v.x0 || p.y - s.ay > v.y1 || p.y - s.ay + s.h < v.y0) return;
+    const ghost = alpha < 0.99;
+    if (ghost) {
+      this.ctx.save();
+      this.ctx.globalAlpha = alpha;
+    }
     this.sprites.stamp(this.ctx, s, p.x, p.y);
     if (p.fire) drawFire(this.ctx, p.x + p.fire.dx, p.y + p.fire.dy, p.fire.w, p.fire.h, this.time);
+    if (ghost) this.ctx.restore();
+  }
+
+  /** How see-through to draw something tall (a gatehouse, a keep, a wall): faint while you're behind it, so you're never lost from view. */
+  private ghosts = new Map<object, number>();
+  private ghostOf(key: object, x: number, y: number, s: SpriteDef): number {
+    const me = this.me;
+    let aim = 1;
+    if (s.h >= 150 && me) {
+      const x0 = x - s.ax + s.w * 0.12;
+      const x1 = x - s.ax + s.w * 0.88;
+      const y0 = y - s.ay + s.h * 0.12;
+      if (me.y < y - 4 && me.y > y0 && me.x > x0 && me.x < x1) aim = 0.4;
+    }
+    const was = this.ghosts.get(key) ?? 1;
+    const now = was + (aim - was) * 0.16;
+    if (aim === 1 && now > 0.99) this.ghosts.delete(key);
+    else this.ghosts.set(key, now);
+    return now;
   }
 
   private hpBar(a: Actor, y: number) {

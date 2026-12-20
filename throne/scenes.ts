@@ -12,6 +12,7 @@ import { KIND, type BeastKind } from "./pack";
 import type { Save } from "./save";
 import type { Book, Scene, Story } from "./story";
 import type { Choice } from "./ui";
+import { bout, lad, leave, living, turn } from "./tale/common";
 
 // ---------------------------------------------------------------------------------------------
 // The nine sigils, and the houses a rider may ride for
@@ -54,63 +55,6 @@ function swear(st: Story, h: House) {
   for (const x of h.allies) s.standing[x] = Math.max(s.standing[x] ?? 0, 30);
   for (const x of h.rivals) s.standing[x] = Math.min(s.standing[x] ?? 0, -40);
   st.ui.update(s);
-}
-
-// ---------------------------------------------------------------------------------------------
-// Little helpers
-
-/** The next of someone's lines (they go round). */
-function turn(st: Story, key: string, lines: readonly string[]) {
-  const n = Number(st.get(`n:${key}`) ?? 0);
-  st.set(`n:${key}`, n + 1);
-  return lines[n % lines.length]!;
-}
-const lad = (st: Story) => (lookIs(st.s.look) === "man" ? "lad" : "lass");
-const living = (s: Save) => s.beasts.filter((b) => b.alive);
-
-/** Off they go (bandits who've had enough): away, and gone. */
-function leave(st: Story, list: readonly Actor[], run = true) {
-  const g = st.game;
-  for (const a of list) {
-    a.team = "none";
-    a.down = false;
-    if (run) {
-      const tx = Math.floor(a.x / 44) + (a.x < g.me.x ? -7 : 7);
-      const ty = Math.floor(a.y / 44) + 3;
-      g.walkTo(a, tx, ty);
-    }
-    const fade = () => {
-      a.alpha -= 0.025;
-      if (a.alpha > 0) requestAnimationFrame(fade);
-      else g.actors = g.actors.filter((x) => x !== a);
-    };
-    setTimeout(fade, run ? 900 : 300);
-  }
-}
-
-/** A bout in the yard: anyone who'll cross blades with you for the practice of it. */
-function bout(o: { key: string; level: number; arm: Arm; shield?: boolean; hello: string; again: string; win: string; lose: string; gold?: number; need?: (st: Story) => string | null }): Scene {
-  return async (st, a) => {
-    if (!a) return;
-    const won = st.has(`won:${o.key}`);
-    const not = o.need?.(st);
-    if (not) {
-      await st.say(a, not);
-      return;
-    }
-    await st.say(a, won ? o.again : o.hello);
-    const c = await st.choose(["A bout, then", "Another time"]);
-    if (c === 1) return;
-    const r = await st.duel(a, o.level, { arm: o.arm, shield: o.shield });
-    if (r === "won") {
-      await st.say(a, o.win);
-      if (!won) {
-        st.set(`won:${o.key}`);
-        if (o.gold) st.gold(o.gold);
-      }
-    } else if (r === "lost") await st.say(a, o.lose);
-    else await st.say(a, "Had enough? Fair. Come back with your wind.");
-  };
 }
 
 // ---------------------------------------------------------------------------------------------

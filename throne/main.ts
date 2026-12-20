@@ -4,9 +4,8 @@
 import { HAIRS, SKINS, type Look } from "../bloom/art/character";
 import { resumeAudio } from "../bloom/audio/audio";
 import { GARB, bearing } from "./art/garb";
-import { WINTERFELL } from "./areas/winterfell";
 import { Game, type Hooks } from "./game";
-import { BOOK } from "./scenes";
+import { REALM_BOOK, WORLD } from "./realm";
 import { Story } from "./story";
 import { CSS } from "./style";
 import { KIND, newBeast, type BeastKind } from "./pack";
@@ -46,13 +45,13 @@ function boot() {
 
   const backdrop = newSave("", lookFor("lord", 1, 1));
   backdrop.place = "yard";
-  const game = new Game(canvas, WINTERFELL, backdrop);
+  const game = new Game(canvas, WORLD, backdrop);
   game.hooks = QUIET;
   game.keeping = false;
   ui.showHud(false);
   game.start();
 
-  if (jump && WINTERFELL[jump]) {
+  if (jump && WORLD[jump]) {
     const s = newSave(hash.get("name") ?? "Rowan", lookFor(hash.get("as") === "lady" ? "lady" : "lord", Number(hash.get("hair") ?? 1), Number(hash.get("skin") ?? 1)));
     s.place = jump;
     if (hash.has("rider")) {
@@ -61,6 +60,10 @@ function boot() {
       s.flags.rider = true;
     }
     for (const f of (hash.get("flags") ?? "").split(",").filter(Boolean)) s.flags[f] = true;
+    for (const g of (hash.get("sigils") ?? "").split(",").filter(Boolean)) s.sigils.push(g);
+    if (hash.has("quiet")) s.seen = Object.keys(WORLD);
+    if (hash.has("level")) s.level = Number(hash.get("level"));
+    if (hash.has("gold")) s.gold = Number(hash.get("gold"));
     for (const b of (hash.get("beasts") ?? "").split(",").filter(Boolean)) {
       const [kind, name] = b.split(":");
       if (kind && kind in KIND) s.beasts.push(newBeast(kind as BeastKind, name ?? "Ash", jump, { with: true }));
@@ -178,7 +181,8 @@ function play(save: Save, game: Game, ui: UI, at?: string) {
   game.save = save;
   game.keeping = true;
   bearing(save.look, save.colors);
-  const story = new Story(game, ui, BOOK);
+  const story = new Story(game, ui, REALM_BOOK);
+  (window as unknown as { story: Story }).story = story;
   game.hooks = story.hooks();
   game.onBusyTap = () => ui.advance();
   ui.onMenu = () => void story.menu();

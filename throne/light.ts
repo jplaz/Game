@@ -11,8 +11,25 @@ export class Lights {
   private canvas: HTMLCanvasElement | null = null;
   private g: CanvasRenderingContext2D | null = null;
 
+  /**
+   * With a `layer` (a canvas laid over the screen, blended "multiply" by the page itself), the light
+   * map is painted into that and the browser lays it over the scene on the phone's graphics chip:
+   * no full-screen pass on the canvas every frame. Without one, it's laid over the scene here.
+   */
+  constructor(private readonly layer: HTMLCanvasElement | null = null) {
+    if (layer) {
+      this.canvas = layer;
+      this.g = layer.getContext("2d");
+    }
+  }
+
   render(main: CanvasRenderingContext2D, ambient: string | null, cam: Camera, dpr: number, lights: readonly LightSource[], time: number) {
-    if (!ambient) return;
+    const layer = this.layer;
+    if (!ambient) {
+      if (layer && layer.style.display !== "none") layer.style.display = "none";
+      return;
+    }
+    if (layer && layer.style.display !== "block") layer.style.display = "block";
     const W = main.canvas.width;
     const H = main.canvas.height;
     const s = 0.25;
@@ -54,8 +71,10 @@ export class Lights {
     main.setTransform(1, 0, 0, 1, 0, 0);
     main.imageSmoothingEnabled = true;
     main.imageSmoothingQuality = "low";
-    main.globalCompositeOperation = "multiply";
-    main.drawImage(c, 0, 0, W, H);
+    if (!layer) {
+      main.globalCompositeOperation = "multiply";
+      main.drawImage(c, 0, 0, W, H);
+    }
     main.globalCompositeOperation = "screen";
     for (const l of lights) {
       if (!l.glow) continue;

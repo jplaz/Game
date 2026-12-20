@@ -23,6 +23,8 @@ export const CSS = `
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--parch); overscroll-behavior: none; }
 body { font-family: "EB Garamond", Georgia, serif; touch-action: none; -webkit-user-select: none; user-select: none; }
 canvas#world { position: fixed; inset: 0; display: block; touch-action: none; }
+canvas#light { position: fixed; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none; mix-blend-mode: multiply; }
+#edge { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle 78vmax at 50% 47%, rgba(20,14,12,0) 42vmin, rgba(20,14,12,.42) 78vmax); }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
 .cinzel { font-family: Cinzel, Georgia, serif; letter-spacing: .04em; }
 

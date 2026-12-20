@@ -34,9 +34,12 @@ function boot() {
   }
   const canvas = el("canvas");
   canvas.id = "world";
+  // The soft dark at the screen's edges: laid over by the browser, not painted every frame.
+  const edge = el("div");
+  edge.id = "edge";
   const root = el("div");
   root.id = "ui";
-  document.body.append(canvas, root);
+  document.body.append(canvas, edge, root);
   const ui = new UI(root);
 
   // (For a quick look at a place: #place=yard&at=fromChamber starts straight there.)

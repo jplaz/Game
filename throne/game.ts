@@ -15,6 +15,7 @@ import { lookOfMonth, seasonLook, CLEAR, type SeasonLook, type Weather } from ".
 import { WeatherFx } from "../bloom/art/weather";
 import { drawBubble, drawEmote, drawParticle, particle, stepParticles, type Particle } from "../bloom/art/fx";
 import { treeSprite } from "../bloom/art/structures";
+import { woodlandTile } from "../bloom/art/scenery";
 import { WARM, type LightSource } from "../bloom/art/lighting";
 import { isWalkable, type Exit } from "../bloom/content/areas/types";
 import { resumeAudio, setScene, setWeatherSound, sfx } from "../bloom/audio/audio";
@@ -30,6 +31,7 @@ export const TILE = 44;
 
 /** Bloom's camera, kept to the place: never a strip of nothing past any edge (above the bar at the top included). */
 class Cam extends Camera {
+  override maxZoom = 2.2;
   override clamp() {
     super.clamp();
     const centre = this.insetTop + (this.viewH - this.insetTop - this.insetBottom) / 2;
@@ -38,8 +40,12 @@ class Cam extends Camera {
     this.y = top <= bottom ? Math.min(Math.max(this.y, top), bottom) : (top + bottom) / 2;
   }
 }
-/** How many painted chunks of ground to keep at most. */
-const MAX_CHUNKS = 48;
+/** How much painted ground to keep, in pixels (some fifty chunks at full detail on a phone). */
+const CHUNK_BUDGET = 26e6;
+/** The ground's details: full, a half and a quarter of the screen's pixels a unit (see detailFor). */
+const DETAIL = [1, 0.5, 0.25] as const;
+/** Chunk keys: detail * LEVEL + row * 64 + column. */
+const LEVEL = 4096;
 
 /** A number (or a word) rising off someone in a fight: "-7", "Parried!". */
 type Float = { text: string; x: number; y: number; age: number; life: number; color: string; size: number };
@@ -84,12 +90,14 @@ export class Game {
   readonly cam = new Cam(1000, 1000, 0);
   readonly sprites: SpriteCache;
   readonly loop: Loop;
-  private readonly lights = new Lights();
+  private readonly lights: Lights;
   private readonly weather = new WeatherFx();
   place!: Place;
   grid!: Grid;
   private look: SeasonLook | undefined;
   private chunks = new Map<number, HTMLCanvasElement>();
+  /** The pixels all the kept chunks hold. */
+  private chunkPx = 0;
   private warming: { key: number; canvas: HTMLCanvasElement; steps: Generator<void, void, undefined> } | null = null;
   actors: Actor[] = [];
   me!: Actor;
@@ -117,11 +125,26 @@ export class Game {
   private lastTile = "";
   private keys = new Set<string>();
   private zoomAim: number | null = null;
+  /** How far in or out you last pinched, against a place's own walking-about zoom (kept from place to place). */
+  private zoomPref = 1;
+  /** What lies past the edges of the place (Bloom's woods, hills, sea...), as a pattern. */
+  private woods: CanvasPattern | null = null;
   private focus: { x: number; y: number } | null = null;
   private smokeT = 0;
   private breathT = 0;
   private stepPuff = 0;
   private visiblePieces: Piece[] = [];
+  /**
+   * The most pixels a unit the screen is drawn at (a phone's own, up to 2): lowered a step at a
+   * time if this phone can't keep up, so it plays smoothly a touch less sharp rather than stutter.
+   */
+  private scaleCap = 2;
+  /** Seconds of frames coming late lately (see frame), and since arriving in this place. */
+  private slowFor = 0;
+  private sinceEnter = 0;
+  /** How long nothing you'd notice has moved (then the loop eases to 30 frames a second, as Bloom's does). */
+  private stillFor = 0;
+  private camWas = { x: 0, y: 0, zoom: 0 };
   /** Things to say about the world while nothing else is going on ("A raven has come"). */
   onTick: ((dt: number) => void) | null = null;
 
@@ -130,11 +153,20 @@ export class Game {
     readonly world: World,
     public save: Save,
   ) {
-    const ctx = canvas.getContext("2d");
+    // Opaque: every pixel is painted each frame, so the page needn't be blended in under it.
+    const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) throw new Error("No canvas");
     this.ctx = ctx;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.scaleCap);
     this.sprites = new SpriteCache(this.dpr);
+    // The light of a place, laid over the screen by the browser (see Lights).
+    let layer: HTMLCanvasElement | null = null;
+    if (canvas.parentNode) {
+      layer = document.createElement("canvas");
+      layer.id = "light";
+      canvas.after(layer);
+    }
+    this.lights = new Lights(layer);
     this.loop = new Loop((dt) => this.frame(dt));
     this.resize();
     window.addEventListener("resize", () => {
@@ -153,9 +185,12 @@ export class Game {
         this.cam.zoomAt(f, cx, cy);
         this.cam.panBy(dx, dy);
         this.zoomAim = null;
+        this.zoomPref = this.cam.zoom / this.homeZoom();
       },
       touch: () => {
         resumeAudio();
+        this.stillFor = 0;
+        if (!this.loop.throttled) this.loop.cap = 60;
         this.loop.wake();
       },
     });
@@ -165,6 +200,8 @@ export class Game {
         e.preventDefault();
         const r = canvas.getBoundingClientRect();
         this.cam.zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+        this.zoomAim = null;
+        this.zoomPref = this.cam.zoom / this.homeZoom();
       },
       { passive: false },
     );
@@ -185,7 +222,7 @@ export class Game {
   resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.scaleCap);
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
     this.canvas.style.width = `${w}px`;
@@ -196,8 +233,8 @@ export class Game {
     this.cam.insetBottom = 0;
     this.sprites.setScale(this.dpr);
     if (this.place) {
-      this.cam.minZoom = this.fillZoom();
-      this.cam.zoom = Math.max(this.cam.zoom, this.cam.minZoom);
+      this.cam.minZoom = this.farZoom();
+      this.cam.zoom = clamp(this.cam.zoom, this.cam.minZoom, this.cam.maxZoom);
     }
     this.cam.clamp();
   }
@@ -222,11 +259,14 @@ export class Game {
       c.height = 0;
     }
     this.chunks.clear();
+    this.chunkPx = 0;
+    this.sinceEnter = 0;
     this.warming?.steps.return(undefined);
     this.warming = null;
     this.particles = [];
     this.floats = [];
     this.ghosts.clear();
+    this.woods = null;
     this.weather.reset();
     this.zoomAim = null;
     this.focus = null;
@@ -252,8 +292,8 @@ export class Game {
     this.populate(was);
 
     this.cam.setWorld(place.cols * TILE, place.rows * TILE);
-    this.cam.minZoom = this.fillZoom();
-    this.cam.zoom = this.homeZoom();
+    this.cam.minZoom = this.farZoom();
+    this.cam.zoom = this.wantZoom();
     this.cam.x = x;
     this.cam.y = y - 20;
     this.cam.clamp();
@@ -585,11 +625,22 @@ export class Game {
   private homeZoom(): number {
     return Math.max(this.place?.theme === "inside" ? 1.2 : 1.05, this.fillZoom());
   }
+  /** As far out as you can pinch: the whole place in view (Bloom's own limit, where that's further). */
+  private farZoom(): number {
+    const p = this.place;
+    if (!p) return 0.55;
+    const whole = Math.min(this.cam.viewW / (p.cols * TILE), (this.cam.viewH - this.cam.insetTop) / (p.rows * TILE));
+    return Math.max(0.2, Math.min(0.55, whole * 0.9));
+  }
+  /** The zoom you walk about at: the place's own, as far in or out as you last pinched it. */
+  private wantZoom(): number {
+    return clamp(this.homeZoom() * this.zoomPref, this.cam.minZoom, this.cam.maxZoom);
+  }
   /** Bring the view in close on a point (a fight), or back to following you (null). */
   frame_on(x: number | null, y = 0, zoom = 1.35) {
     if (x === null) {
       this.focus = null;
-      this.zoomAim = this.homeZoom();
+      this.zoomAim = this.wantZoom();
       this.following = true;
       return;
     }
@@ -624,8 +675,38 @@ export class Game {
     if (this.place) {
       this.update(dt);
       this.render();
+      this.pace(dt);
     }
     return true;
+  }
+
+  /**
+   * How fast to draw. Standing still with the view settled, 30 frames a second is plenty (and
+   * spares the battery and the heat that makes a phone slow itself down); anything moving, 60.
+   * And if frames keep coming late for a few seconds together (not while new ground is painted,
+   * which is once only), the screen is drawn a step less sharp.
+   */
+  private pace(dt: number) {
+    const c = this.cam;
+    const w = this.camWas;
+    const still =
+      !this.me.moving && !this.me.path.length && !this.fight && this.fade === this.fadeTo && this.shakeT <= 0 && this.flashT <= 0 && this.keys.size === 0 &&
+      Math.abs(c.x - w.x) < 0.05 && Math.abs(c.y - w.y) < 0.05 && Math.abs(c.zoom - w.zoom) < 1e-4;
+    w.x = c.x;
+    w.y = c.y;
+    w.zoom = c.zoom;
+    this.stillFor = still ? this.stillFor + dt : 0;
+    if (!this.loop.throttled) this.loop.cap = this.stillFor > 1.5 ? 30 : 60;
+
+    this.sinceEnter += dt;
+    const late = dt > 1.4 / this.loop.cap;
+    if (this.sinceEnter > 3 && late && !still) this.slowFor += dt;
+    else this.slowFor = Math.max(0, this.slowFor - dt * 2);
+    if (this.slowFor > 2.5 && this.dpr > 1.25) {
+      this.scaleCap = Math.max(1.25, this.dpr - 0.25);
+      this.slowFor = 0;
+      this.resize();
+    }
   }
 
   private update(dt: number) {
@@ -856,47 +937,92 @@ export class Game {
     return { x0, y0, w: Math.min(w, (cx + 1) * CHUNK_W + CHUNK_PAD) - x0, h: Math.min(h, (cy + 1) * CHUNK_W + CHUNK_PAD) - y0 };
   }
 
-  private newChunk(cx: number, cy: number) {
-    const scale = Math.min(this.dpr, 2);
-    const box = this.chunkBox(cx, cy);
-    const c = document.createElement("canvas");
-    c.width = Math.ceil(box.w * scale);
-    c.height = Math.ceil(box.h * scale);
-    const g = c.getContext("2d");
-    if (!g) return null;
-    g.scale(scale, scale);
-    g.translate(cx * CHUNK_W - CHUNK_PAD - box.x0, cy * CHUNK_W - CHUNK_PAD - box.y0);
-    return { key: cy * 64 + cx, canvas: c, steps: paintChunkSteps(this.place, g, cx, cy, this.look, CHUNK_PAD) };
+  /**
+   * The coarsest detail the ground can be shown at for a zoom and still be as sharp as the screen
+   * (an index into DETAIL): zoomed well out, a chunk painted at full detail would only be shrunk
+   * again, four or sixteen times the pixels kept and read for nothing.
+   */
+  private detailFor(zoom: number): number {
+    for (let l = DETAIL.length - 1; l > 0; l--) if (DETAIL[l]! >= zoom * 0.92) return l;
+    return 0;
   }
 
-  private chunk(cx: number, cy: number): HTMLCanvasElement | null {
-    const key = cy * 64 + cx;
+  private newChunk(cx: number, cy: number, l: number) {
+    const scale = Math.min(this.dpr, 2) * DETAIL[l]!;
+    const box = this.chunkBox(cx, cy);
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.ceil(box.w * scale));
+    c.height = Math.max(1, Math.ceil(box.h * scale));
+    const g = c.getContext("2d");
+    if (!g) return null;
+    const key = l * LEVEL + cy * 64 + cx;
+    // Seen closer already: that, shrunk (no painting at all).
+    for (let f = l - 1; f >= 0; f--) {
+      const finer = this.chunks.get(f * LEVEL + cy * 64 + cx);
+      if (!finer) continue;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(finer, 0, 0, c.width, c.height);
+      return { key, canvas: c, steps: (function* (): Generator<void, void, undefined> {})() };
+    }
+    g.scale(scale, scale);
+    g.translate(cx * CHUNK_W - CHUNK_PAD - box.x0, cy * CHUNK_W - CHUNK_PAD - box.y0);
+    return { key, canvas: c, steps: paintChunkSteps(this.place, g, cx, cy, this.look, CHUNK_PAD) };
+  }
+
+  /** A chunk of ground at a detail: painted already, or (with `now`) painted on the spot. */
+  private chunkAt(cx: number, cy: number, l: number, now: boolean): HTMLCanvasElement | null {
+    const key = l * LEVEL + cy * 64 + cx;
     const hit = this.chunks.get(key);
-    if (hit) return hit;
-    const w = this.warming?.key === key ? this.warming : this.newChunk(cx, cy);
+    if (hit || !now) return hit ?? null;
+    const w = this.warming?.key === key ? this.warming : this.newChunk(cx, cy, l);
     if (!w) return null;
     while (!w.steps.next().done);
     if (w === this.warming) this.warming = null;
     this.keep(key, w.canvas);
+    this.loop.discount();
     return w.canvas;
   }
 
+  /** Whatever there is of a chunk at another detail, to stand in while the right one is painted. */
+  private standIn(cx: number, cy: number, l: number): HTMLCanvasElement | null {
+    for (const o of [l - 1, l + 1, l - 2, l + 2]) {
+      if (o < 0 || o >= DETAIL.length) continue;
+      const c = this.chunks.get(o * LEVEL + cy * 64 + cx);
+      if (c) return c;
+    }
+    return null;
+  }
+
+  /**
+   * Keep a painted chunk, and let the farthest go once there's more than the budget (never one in
+   * view at the detail the view wants, so a big screen zoomed out can't paint the same ground over
+   * and over).
+   */
   private keep(key: number, c: HTMLCanvasElement) {
+    const was = this.chunks.get(key);
+    if (was && was !== c) this.chunkPx -= was.width * was.height;
     this.chunks.set(key, c);
-    if (this.chunks.size <= MAX_CHUNKS) return;
+    this.chunkPx += c.width * c.height;
+    if (this.chunkPx <= CHUNK_BUDGET) return;
     const v = this.cam.visible(TILE);
     const mx = (v.x0 + v.x1) / 2;
     const my = (v.y0 + v.y1) / 2;
-    const far = [...this.chunks.keys()]
-      .filter((k) => k !== key)
-      .map((k) => {
-        const b = this.chunkBox(k % 64, Math.floor(k / 64));
-        return { k, d: Math.hypot(b.x0 + b.w / 2 - mx, b.y0 + b.h / 2 - my) };
-      })
-      .sort((a, b) => b.d - a.d);
+    const want = this.detailFor(this.cam.zoom);
+    const far: { k: number; d: number }[] = [];
+    for (const k of this.chunks.keys()) {
+      if (k === key) continue;
+      const l = Math.floor(k / LEVEL);
+      const r = k % LEVEL;
+      const b = this.chunkBox(r % 64, Math.floor(r / 64));
+      const seen = b.x0 < v.x1 && b.x0 + b.w > v.x0 && b.y0 < v.y1 && b.y0 + b.h > v.y0;
+      if (seen && l === want) continue;
+      far.push({ k, d: Math.hypot(b.x0 + b.w / 2 - mx, b.y0 + b.h / 2 - my) * (l === want ? 1 : 1.5) });
+    }
+    far.sort((a, b) => b.d - a.d);
     for (const { k } of far) {
-      if (this.chunks.size <= MAX_CHUNKS) break;
+      if (this.chunkPx <= CHUNK_BUDGET) break;
       const old = this.chunks.get(k)!;
+      this.chunkPx -= old.width * old.height;
       old.width = 0;
       old.height = 0;
       this.chunks.delete(k);
@@ -907,11 +1033,12 @@ export class Game {
     const v = this.cam.visible(TILE * 2);
     const cc = chunkCols(this.place);
     const cr = chunkRows(this.place);
+    const l = this.detailFor(this.cam.zoom);
     for (let cy = Math.max(0, Math.floor(v.y0 / CHUNK_W)); cy <= Math.min(cr - 1, Math.floor(v.y1 / CHUNK_W)); cy++)
-      for (let cx = Math.max(0, Math.floor(v.x0 / CHUNK_W)); cx <= Math.min(cc - 1, Math.floor(v.x1 / CHUNK_W)); cx++) this.chunk(cx, cy);
+      for (let cx = Math.max(0, Math.floor(v.x0 / CHUNK_W)); cx <= Math.min(cc - 1, Math.floor(v.x1 / CHUNK_W)); cx++) this.chunkAt(cx, cy, l, true);
   }
 
-  /** Paint ahead a little: the next chunk just out of view, a few steps a frame. */
+  /** Paint ahead a little: the nearest chunk not painted yet at the detail the view wants, a few steps a frame. */
   private warmAhead(until: number) {
     if (!this.warming) {
       const v = this.cam.visible(CHUNK_W);
@@ -919,18 +1046,19 @@ export class Game {
       const cr = chunkRows(this.place);
       const mx = (v.x0 + v.x1) / 2;
       const my = (v.y0 + v.y1) / 2;
+      const l = this.detailFor(this.cam.zoom);
       let best: [number, number] | null = null;
       let bestD = Infinity;
       for (let cy = Math.max(0, Math.floor(v.y0 / CHUNK_W)); cy <= Math.min(cr - 1, Math.floor(v.y1 / CHUNK_W)); cy++)
         for (let cx = Math.max(0, Math.floor(v.x0 / CHUNK_W)); cx <= Math.min(cc - 1, Math.floor(v.x1 / CHUNK_W)); cx++) {
-          if (this.chunks.has(cy * 64 + cx)) continue;
+          if (this.chunks.has(l * LEVEL + cy * 64 + cx)) continue;
           const d = Math.hypot((cx + 0.5) * CHUNK_W - mx, (cy + 0.5) * CHUNK_W - my);
           if (d < bestD) {
             bestD = d;
             best = [cx, cy];
           }
         }
-      if (best) this.warming = this.newChunk(best[0], best[1]);
+      if (best) this.warming = this.newChunk(best[0], best[1], l);
     }
     const w = this.warming;
     if (!w) return;
@@ -953,8 +1081,13 @@ export class Game {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
-    ctx.fillStyle = this.place.theme === "inside" ? "#17120f" : "#2b2a2e";
-    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    // All dark between places: nothing else to draw. (Otherwise every pixel is painted over below,
+    // ground or what lies past it, so there's no clearing the screen first.)
+    if (this.fade > 0.995) {
+      ctx.fillStyle = "rgb(10,8,8)";
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      return;
+    }
 
     const [ox, oy] = cam.toScreen(0, 0);
     const sh = this.shakeAmt * (this.shakeT > 0 ? 1 : 0);
@@ -966,17 +1099,36 @@ export class Game {
     const W = this.place.cols * TILE;
     const H = this.place.rows * TILE;
 
-    // The ground.
-    ctx.fillStyle = groundColor(this.place, this.look);
-    ctx.fillRect(0, 0, W, H);
+    // What lies past the place's edges, where the view goes past them (zoomed well out): Bloom's
+    // woods, hills, moor or sea, each strip running a little way in under the ground's edge.
+    const [bx0, by0, bx1, by1] = [v.x0 - 50, v.y0 - 50, v.x1 + 50, v.y1 + 50];
+    if (bx0 < 0 || by0 < 0 || bx1 > W || by1 > H) {
+      if (!this.woods) this.woods = ctx.createPattern(woodlandTile(this.place.outside, this.look?.snow ?? 0), "repeat");
+      ctx.fillStyle = this.woods ?? "#4f6f48";
+      const inset = 4;
+      const top = Math.max(by0, 0);
+      const bottom = Math.min(by1, H);
+      if (by0 < 0) ctx.fillRect(bx0, by0, bx1 - bx0, -by0 + inset);
+      if (by1 > H) ctx.fillRect(bx0, H - inset, bx1 - bx0, by1 - H + inset);
+      if (bx0 < 0 && bottom > top) ctx.fillRect(bx0, top, -bx0 + inset, bottom - top);
+      if (bx1 > W && bottom > top) ctx.fillRect(W - inset, top, bx1 - W + inset, bottom - top);
+    }
+
+    // The ground, at the detail this zoom wants. Close in, a chunk not painted yet is painted on the
+    // spot (walking never shows bare ground); further out, what there is of it at another detail
+    // stands in while the right one is painted a little each frame, or its plain color.
     const cc = chunkCols(this.place);
     const cr = chunkRows(this.place);
+    const lv = this.detailFor(z);
     for (let cy = Math.max(0, Math.floor(v.y0 / CHUNK_W)); cy <= Math.min(cr - 1, Math.floor(v.y1 / CHUNK_W)); cy++)
       for (let cx = Math.max(0, Math.floor(v.x0 / CHUNK_W)); cx <= Math.min(cc - 1, Math.floor(v.x1 / CHUNK_W)); cx++) {
-        const c = this.chunk(cx, cy);
-        if (!c) continue;
         const b = this.chunkBox(cx, cy);
-        ctx.drawImage(c, b.x0, b.y0, b.w, b.h);
+        const c = this.chunkAt(cx, cy, lv, false) ?? this.standIn(cx, cy, lv) ?? this.chunkAt(cx, cy, lv, lv === 0);
+        if (c) ctx.drawImage(c, b.x0, b.y0, b.w, b.h);
+        else {
+          ctx.fillStyle = groundColor(this.place, this.look);
+          ctx.fillRect(b.x0, b.y0, b.w, b.h);
+        }
       }
 
     // What lies flat, then everything standing, back to front.
@@ -1062,8 +1214,6 @@ export class Game {
       ctx.fillStyle = `rgba(${this.flashColor},${Math.min(0.6, this.flashT)})`;
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     }
-    // A soft vignette, darker at the edges (the north is a dark place).
-    this.vignette();
     if (this.fade > 0.001) {
       ctx.fillStyle = `rgba(10,8,8,${this.fade})`;
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
@@ -1072,26 +1222,6 @@ export class Game {
     // Paint ahead with the time left.
     const left = 13 - (performance.now() - t0);
     if (left > 2) this.warmAhead(performance.now() + Math.min(6, left - 1));
-  }
-
-  private vignetteCanvas: HTMLCanvasElement | null = null;
-  private vignette() {
-    const W = this.canvas.width;
-    const H = this.canvas.height;
-    let c = this.vignetteCanvas;
-    if (!c || c.width !== W || c.height !== H) {
-      c = document.createElement("canvas");
-      c.width = W;
-      c.height = H;
-      const g = c.getContext("2d")!;
-      const grad = g.createRadialGradient(W / 2, H * 0.46, Math.min(W, H) * 0.42, W / 2, H * 0.5, Math.max(W, H) * 0.78);
-      grad.addColorStop(0, "rgba(20,14,12,0)");
-      grad.addColorStop(1, "rgba(20,14,12,0.42)");
-      g.fillStyle = grad;
-      g.fillRect(0, 0, W, H);
-      this.vignetteCanvas = c;
-    }
-    this.ctx.drawImage(c, 0, 0);
   }
 
   private stampPiece(p: Piece, v: { x0: number; y0: number; x1: number; y1: number }, alpha = 1) {

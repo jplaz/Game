@@ -4,20 +4,19 @@
  * Shipbreaker Bay (and the round hall inside it), and Dragonstone on its black rock in
  * Blackwater Bay, with a dragon asleep in the yard.
  */
-import { terrainBuilder, type TerrainBuilder } from "../../bloom/content/areas/types";
+import { terrainBuilder } from "../../bloom/content/areas/types";
 import type { Look } from "../../bloom/art/character";
 import { fountainSprite, POTTING_TABLE } from "../../bloom/art/structures";
 import { scenerySprite, type SceneryKind } from "../../bloom/art/scenery";
 import { chair } from "../../bloom/art/furnish";
-import { P } from "../../bloom/art/palette";
-import { between, hash, pick, rng } from "../../bloom/engine/core";
-import { blob, curve, ellipse, leaf, line, petal, rect, shadow, wash } from "../../bloom/engine/paint";
+import { between } from "../../bloom/engine/core";
+import { curve, ellipse, line, rect, wash } from "../../bloom/engine/paint";
 import type { SpriteDef } from "../../bloom/engine/sprites";
 import { GARB, HELM, bearing, type Colors } from "../art/garb";
 import { CART, DUMMY, HAY, KING_STATUE, SACKS, SIGNPOST, STONE_BENCH, WEAPON_RACK, WELL, WOODPILE, barrels, crates } from "../art/props";
-import { DRAGON, DRAGON_SMOKE, cog, keepFront, pavilion, stoneGate } from "../art/realm";
+import { DRAGON, DRAGON_SMOKE, cog, pavilion, stoneGate } from "../art/realm";
 import type { Person, Piece, Place, Tree } from "../place";
-import { T, banner, brazier, court, courtWays, lordsHall, put, rock, stand, tiles, towerAt, wallRun } from "./kit";
+import { T, banner, brazier, court, courtWays, lordsHall, put, rock, roses, stand, tiles, towerAt, wallRun } from "./kit";
 
 // ---------------------------------------------------------------------------------------------
 // The houses' colors
@@ -90,9 +89,6 @@ const grove = (kind: Tree["kind"], at: At, key: string): Tree[] => at.map(([tx, 
 const seatFor = (id: string, sprite: SpriteDef, at: readonly [number, number], block: At, look?: string): Piece => ({ id, sprite, x: (at[0] + 0.5) * T, y: (at[1] + 0.5) * T - 1, tiles: block, ...(look ? { look } : {}) });
 /** A fountain (Bloom's), its basin over these tiles. */
 const fountain = (id: string, cx: number, foot: number, block: At, look: string): Piece => ({ id, sprite: fountainSprite(true), x: cx * T, y: foot * T, tiles: block, look });
-/** A court's keep and gate flying these colors (the stone's own house flies by default). */
-const flying = (c: { pieces: Piece[] }, id: string, stone: "granite", seed: number, colors: Colors): Piece[] =>
-  c.pieces.map((p) => (p.id === `${id}-keep` ? { ...p, sprite: keepFront(stone, seed, colors) } : p.id === `${id}-gate` ? { ...p, sprite: stoneGate(stone, colors) } : p));
 
 /** Every tile whose middle is within `width / 2` of the line (as the terrain's own stroke has it). */
 function along(pts: At, width: number, cols: number, rows: number): [number, number][] {
@@ -114,64 +110,6 @@ function along(pts: At, width: number, cols: number, rows: number): [number, num
         }
       }
     }
-  return out;
-}
-
-// Roses (and Dorne's flowers): one bush to a bed tile, so the beds are full and nobody walks through them.
-
-const BLOOMS = {
-  red: ["#b8323a", "#cf474d", "#9c2530"],
-  pink: ["#e48ba0", "#f2adbd", "#d0728a"],
-  white: ["#f6f1e7", "#fffaf0", "#e8dfcf"],
-  gold: ["#eac35a", "#f4d980", "#d8a83c"],
-  flame: ["#e8823a", "#d9542e", "#f2a35a"],
-} as const;
-type Bloom = keyof typeof BLOOMS;
-const BLOOM_LOOK: Record<Bloom, string> = {
-  red: "Red roses, heavy-headed and smelling of summer. There is no summer in the North that smells like this.",
-  pink: "Pink roses, the color of the inside of a shell. A bee is working its way through them very methodically.",
-  white: "White roses. Not one brown petal among them. Somebody here deadheads them every morning.",
-  gold: "Golden roses, the Tyrell rose itself. They look like they were hammered out of the sun.",
-  flame: "Dornish flowers, orange and scarlet, the colors of the Martell sun. They like the heat. They are the only ones.",
-};
-
-function roseBush(seed: number, bloom: Bloom): SpriteDef {
-  const v = seed % 4;
-  return {
-    key: `tb-rosebush-${bloom}-${v}`,
-    w: 56,
-    h: 54,
-    ax: 28,
-    ay: 47,
-    draw: (ctx) => {
-      const r = rng(hash(v, bloom.length, 4177));
-      shadow(ctx, 28, 47, 21, 5, 0.26);
-      wash(ctx, blob(r, 28, 31, 21, 16, 0.12, 11), P.leafDeep, { alpha: 0.98, edge: 0.3, soft: 1.2, light: 0.45, grainAmt: 0.25, box: [5, 13, 46, 38] });
-      for (let i = 0; i < 52; i++) {
-        const a = r() * Math.PI * 2;
-        const d = Math.sqrt(r()) * 18;
-        const x = 28 + Math.cos(a) * d;
-        const y = 31 + Math.sin(a) * d * 0.78;
-        wash(ctx, leaf(x, y, 3.4, 1.5, r() * 6.28), y < 29 && x < 30 ? pick(r, ["#7da866", "#8db674"]) : pick(r, [P.leafDark, "#456b40", P.leafDeep]), { alpha: 0.85, edge: 0.2, soft: 0, grainAmt: 0 });
-      }
-      const cols = BLOOMS[bloom];
-      for (let i = 0; i < 9; i++) {
-        const fx = 28 + between(r, -16, 16);
-        const fy = between(r, 17, 39);
-        const c = pick(r, cols);
-        const s = between(r, 2.6, 3.6);
-        for (let k = 0; k < 6; k++) wash(ctx, petal(fx, fy, s, s * 0.72, (k / 6) * Math.PI * 2 + r() * 0.4, 0.3), c, { alpha: 0.97, edge: 0.4, soft: 0 });
-        wash(ctx, ellipse(fx, fy, s * 0.42, s * 0.38), c, { alpha: 1, edge: 0.8, soft: 0 });
-      }
-    },
-  };
-}
-
-/** A bed of roses: the ground dug, and a bush on every tile of it. */
-function roses(b: TerrainBuilder, id: string, x: number, y: number, w: number, h: number, bloom: Bloom): Piece[] {
-  b.rect(x, y, w, h, "s");
-  const out: Piece[] = [];
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out.push(put(`${id}-${i}-${j}`, roseBush(x * 7 + i * 3 + j * 5 + y, bloom), x + i, y + j - 0.08, { tiles: [[x + i, y + j]], look: BLOOM_LOOK[bloom] }));
   return out;
 }
 
@@ -329,8 +267,8 @@ function highgarden(): Place {
       ],
       says: ["Four thousand roses, and her ladyship knows when one of them is sulking.", "Mind the beds. Lord Mace walked through the yellows once. We don't talk about it.", "Winter? In the Reach we have a cold week, and everybody complains about it for a year."],
     },
-    { id: "hg-guard-1", name: "A Tyrell guardsman", look: L.tyrellGuard, at: [13, 28], facing: 0, arm: "spear", shield: true, colors: TYRELL, says: ["Welcome to Highgarden. Please keep to the walks. The roses bite.", "Lord Tarly is on the training lawn. You'll hear him before you see him."] },
-    { id: "hg-guard-2", name: "A Tyrell guardsman", look: L.tyrellGuard, at: [16, 28], facing: 0, arm: "spear", shield: true, colors: TYRELL, says: ["Her ladyship is in the rose garden. If she calls you a fool, it means she likes you.", "Grey wagons came up the Mander in the autumn. Bought the granaries out and paid in gold. Never seen the like."] },
+    { id: "hg-guard-1", name: "A Tyrell guardsman", look: L.tyrellGuard, at: [13, 12], facing: 0, arm: "spear", shield: true, colors: TYRELL, says: ["Welcome to Highgarden. Please keep to the walks. The roses bite.", "Lord Tarly is on the training lawn. You'll hear him before you see him."] },
+    { id: "hg-guard-2", name: "A Tyrell guardsman", look: L.tyrellGuard, at: [16, 12], facing: 0, arm: "spear", shield: true, colors: TYRELL, says: ["Her ladyship is in the rose garden. If she calls you a fool, it means she likes you.", "Grey wagons came up the Mander in the autumn. Bought the granaries out and paid in gold. Never seen the like."] },
   ];
   return {
     id: "highgarden",
@@ -430,7 +368,7 @@ function bloodyGate(): Place {
     rock("bg-rock-6", 5, 15, 8),
     rock("bg-rock-7", 17, 13, 9),
     rock("bg-rock-8", 16, 25, 10),
-    fern("bg-fern-1", 18, 26, 2),
+    fern("bg-fern-1", 16, 27, 2),
     fern("bg-fern-2", 6, 31, 3),
     fern("bg-fern-3", 12, 15, 4),
     flowers("bg-fl-1", 7, 19, 4),
@@ -466,7 +404,7 @@ function bloodyGate(): Place {
     arrivals: { road: { tx: 9, ty: 33, facing: 1 } },
     exits: [{ id: "road", to: "@road", tiles: [[8, 35], [9, 35], [10, 35]], name: "the high road", arrive: "road" }],
     pieces,
-    trees: [...grove("pine", [[6, 16], [18, 14], [20, 26], [12, 28]], "bg-pine"), ...grove("cloudpine", [[5, 29], [17, 33]], "bg-cpine"), ...grove("birch", [[11, 27], [6, 34]], "bg-birch")],
+    trees: [...grove("pine", [[6, 16], [18, 14], [19, 29], [12, 28]], "bg-pine"), ...grove("cloudpine", [[5, 29], [18, 34]], "bg-cpine"), ...grove("birch", [[4, 20], [6, 34]], "bg-birch")],
     people,
     beasts: [{ id: "bg-raven", kind: "raven", at: [7, 14], roam: 2, name: "A raven" }],
   };
@@ -520,8 +458,8 @@ function sunspear(): Place {
     // Flowers along the walks, in the Martell colors.
     ...roses(b, "ss-bed-a", 3, 12, 7, 1, "flame"),
     ...roses(b, "ss-bed-b", 20, 12, 7, 1, "flame"),
-    ...roses(b, "ss-bed-c", 12, 13, 1, 5, "gold"),
-    ...roses(b, "ss-bed-d", 17, 13, 1, 5, "gold"),
+    ...roses(b, "ss-bed-c", 12, 13, 1, 3, "gold"),
+    ...roses(b, "ss-bed-d", 17, 13, 1, 3, "gold"),
     ...roses(b, "ss-bed-e", 12, 25, 1, 4, "red"),
     ...roses(b, "ss-bed-f", 17, 25, 1, 4, "red"),
     fountain("ss-fountain", 15, 22.6, tiles(13, 21, 4, 2), "A fountain of pink marble. The water is cool, which in Dorne is the same as saying it is precious."),
@@ -549,8 +487,8 @@ function sunspear(): Place {
     { id: "obara", name: "Obara Sand", look: L.obara, at: [8, 21], facing: 3, arm: "spear", colors: MARTELL, talk: "obara" },
     { id: "doran", name: "Prince Doran Martell", look: L.doran, at: [21, 11], facing: 0, pose: "sit", perch: { lap: 20, ground: 0 }, talk: "doran" },
     { id: "hotah", name: "Areo Hotah", look: L.hotah, at: [23, 11], facing: 2, arm: "axe", says: ["Hotah serves. Hotah protects. Hotah does not talk about it.", "The prince is resting. Speak softly, or speak somewhere else."] },
-    { id: "ss-guard-1", name: "A Dornish spearman", look: L.dornishGuard, at: [13, 28], facing: 0, arm: "spear", shield: true, colors: MARTELL, says: ["Northerner? Drink water. More than that. More than that.", "Swim if you like. Mind the children; they bite harder than the snakes."] },
-    { id: "ss-guard-2", name: "A Dornish spearman", look: L.dornishGuard, at: [16, 28], facing: 0, arm: "spear", shield: true, colors: MARTELL, says: ["Prince Oberyn is by the fountain. If he offers you wine, look at the cup first.", "Dorne was never conquered. Not by the dragons, not by anybody. We married them instead."] },
+    { id: "ss-guard-1", name: "A Dornish spearman", look: L.dornishGuard, at: [13, 12], facing: 0, arm: "spear", shield: true, colors: MARTELL, says: ["Northerner? Drink water. More than that. More than that.", "Swim if you like. Mind the children; they bite harder than the snakes."] },
+    { id: "ss-guard-2", name: "A Dornish spearman", look: L.dornishGuard, at: [16, 12], facing: 0, arm: "spear", shield: true, colors: MARTELL, says: ["Prince Oberyn is by the fountain. If he offers you wine, look at the cup first.", "Dorne was never conquered. Not by the dragons, not by anybody. We married them instead."] },
   ];
   return {
     id: "sunspear",
@@ -587,7 +525,7 @@ const SE_R = 30;
 const SE_EARTH = [{ pts: [[4.5, 20.5], [8.5, 20.5]] as const, width: 4.2 }];
 
 function stormsEnd(): Place {
-  const c = court({ id: "se", stone: "granite", cols: SE_C, rows: SE_R, keepX: 14, gateX: 14, keepName: "Storm's End", keepEnter: "se-in", corners: "crenel", seed: 9, tall: 190 });
+  const c = court({ id: "se", stone: "granite", colors: BARATHEON, cols: SE_C, rows: SE_R, keepX: 14, gateX: 14, keepName: "Storm's End", keepEnter: "se-in", corners: "crenel", seed: 9, tall: 190 });
   const { b } = c;
   // The great drum towers either side of the keep.
   b.rect(6, 9, 3, 3, "C");
@@ -602,7 +540,7 @@ function stormsEnd(): Place {
   b.oval(18, 27, 2, 1, "l");
 
   const pieces: Piece[] = [
-    ...flying(c, "se", "granite", 9, BARATHEON),
+    ...c.pieces,
     towerAt("se-drum-w", "granite", "crenel", 7.5, 12, { seed: 4, tall: 420, name: "the drum tower", tiles: tiles(6, 9, 3, 3), look: "A drum tower a hundred feet high, its stones laid so close a knife won't go between them. They say the first Storm King built it with the help of a child of the forest. They say a great many things in the Stormlands." }),
     towerAt("se-drum-e", "granite", "crenel", 20.5, 12, { seed: 7, tall: 420, name: "the drum tower", tiles: tiles(19, 9, 3, 3), look: "The east tower. On a clear day you can see Tarth from the top. There are no clear days." }),
     brazier("se-brz-1", 10, 16, "An iron brazier, guttering in the wind off the bay."),
@@ -624,7 +562,7 @@ function stormsEnd(): Place {
     fern("se-fern-1", 7, 25, 2),
     fern("se-fern-2", 22, 13, 3),
     flowers("se-fl-1", 24, 15, 2),
-    flowers("se-fl-2", 4, 26, 3),
+    flowers("se-fl-2", 6, 27, 3),
     flowers("se-fl-3", 19, 27, 4),
   ];
   const ways = courtWays("se", c, "stormsend-hall", SE_C);
@@ -633,8 +571,8 @@ function stormsEnd(): Place {
     { id: "cressen", name: "Maester Cressen", look: L.cressen, at: [11, 14], facing: 0, talk: "cressen" },
     { id: "brienne", name: "Brienne of Tarth", look: L.brienne, at: [6, 21], facing: 3, arm: "sword", shield: true, colors: TARTH, talk: "brienne" },
     { id: "melisandre", name: "The red woman", look: L.melisandre, at: [22, 18], facing: 2, talk: "melisandre" },
-    { id: "se-guard-1", name: "A Baratheon guardsman", look: L.stormGuard, at: [12, 26], facing: 0, arm: "spear", shield: true, colors: BARATHEON, says: ["Storm's End has never fallen. Not to the Tyrells, not to the sea, not to anybody.", "Lord Stannis is in the round hall. He has been in the round hall since dawn. He is always in the round hall."] },
-    { id: "se-guard-2", name: "A Baratheon guardsman", look: L.stormGuard, at: [15, 26], facing: 0, arm: "spear", shield: true, colors: BARATHEON, says: ["Mind the red woman. She looks at you like she's reading something written on your face.", "The siege? My father ate rats. He'll tell you about it. He tells everyone about it."] },
+    { id: "se-guard-1", name: "A Baratheon guardsman", look: L.stormGuard, at: [12, 12], facing: 0, arm: "spear", shield: true, colors: BARATHEON, says: ["Storm's End has never fallen. Not to the Tyrells, not to the sea, not to anybody.", "Lord Stannis is in the round hall. He has been in the round hall since dawn. He is always in the round hall."] },
+    { id: "se-guard-2", name: "A Baratheon guardsman", look: L.stormGuard, at: [15, 12], facing: 0, arm: "spear", shield: true, colors: BARATHEON, says: ["Mind the red woman. She looks at you like she's reading something written on your face.", "The siege? My father ate rats. He'll tell you about it. He tells everyone about it."] },
   ];
   return {
     id: "stormsend",
@@ -654,7 +592,7 @@ function stormsEnd(): Place {
     arrivals: ways.arrivals,
     exits: ways.exits,
     pieces,
-    trees: grove("oak", [[24, 11], [3, 11], [26, 19], [2, 20]], "se-oak"),
+    trees: grove("oak", [[24, 11], [3, 11], [2, 27], [26, 27]], "se-oak"),
     people,
     beasts: [],
   };
@@ -755,6 +693,9 @@ function dragonstone(): Place {
     fern("ds-fern-1", 7, 13, 5),
     fern("ds-fern-2", 21, 10, 6),
     fern("ds-fern-3", 16, 19, 7),
+    fern("ds-fern-4", 5, 5, 8),
+    rock("ds-rock-8", 7, 6, 18),
+    rock("ds-rock-9", 20, 6, 19),
   ];
   const people: Person[] = [
     { id: "daenerys", name: "Daenerys Targaryen", look: L.daenerys, at: [17, 18], facing: 2, colors: TARGARYEN, talk: "daenerys" },

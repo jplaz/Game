@@ -14,7 +14,7 @@ import { BOOKSHELF, CHEST, DESK, HEARTH_FIRE, RAVEN_CAGE, SIGNPOST, barrels, cas
 import { WAGON, caveMouth, hallFront, stoneTower } from "../art/realm";
 import type { Person, Piece, Place, Tree } from "../place";
 import { LANNISTER } from "./west";
-import { T, banner, brazier, cave, court, lampAt, lordsHall, put, rock, sconce, stand, tiles, thicken } from "./kit";
+import { T, banner, brazier, cave, court, lampAt, lordsHall, put, rock, roseBed, sconce, stand, tiles, thicken } from "./kit";
 
 /** The crown's colors: Baratheon's stag on gold, quartered with Lannister's lion. */
 export const ROYAL: Colors = { field: "#d8a92a", charge: "#231b14", sigil: "stag" };
@@ -144,6 +144,8 @@ function redKeep() {
 }
 const klCourt = redKeep();
 const klPieces: Piece[] = [
+  ...roseBed("kl-bed-a", 2, 17, 4, 1, "red"),
+  ...roseBed("kl-bed-b", 26, 17, 4, 1, "gold"),
   ...klCourt.pieces,
   stand("maesters-hall", hallFront("red", 4), 6, 13, { name: "the maesters' hall", enter: "to-pycelle", lights: [{ dx: -120, dy: -150, r: 60, strength: 0.5 }, { dx: 120, dy: -150, r: 60, strength: 0.5 }] }),
   stand("hand-tower", stoneTower("red", "crenel", 11, 380), 26, 10, { name: "the Tower of the Hand", look: "The Tower of the Hand. Lord Tywin rules from the top of it, and the city feels it all the way down to the river." }),

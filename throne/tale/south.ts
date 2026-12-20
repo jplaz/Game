@@ -408,7 +408,9 @@ const daenerys: Scene = async (st, a) => {
     await st.say(a, "You have come for the Dragon Sigil. My family held this rock for three hundred years before anybody had heard of your sigils. We will see if you can hold it for one afternoon.");
     if (whelp?.with) {
       await st.tell(`${whelp.name} has gone very still at your side, staring at the dragon on its rock. The dragon opens one eye. Something passes between them that is older than either of you.`);
-      await st.say(a, `A whelp. You ride with a dragon whelp, and nobody told me? What is its name? ${whelp.name}. Good. A dragon should have a name it can be proud of. He knows his own, you see. He has been watching ${whelp.name} since you stepped off the boat.`);
+      await st.say(a, "A whelp. You ride with a dragon whelp, and nobody told me? What is its name?");
+      await st.me(`${whelp.name}.`);
+      await st.say(a, `${whelp.name}. Good. A dragon should have a name it can be proud of. He has been watching ${whelp.name} since you stepped off the boat.`);
       st.standing("targaryen", 5);
     } else if (whelp) {
       await st.say(a, `Missandei tells me you keep a dragon whelp, and that you left it behind. ${whelp.name}, she says. Never leave a dragon behind, rider. It is the one thing they never forgive.`);

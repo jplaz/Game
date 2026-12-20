@@ -13,7 +13,7 @@ import { CART, DESK, DUMMY, HAY, HEARTH_FIRE, SACKS, SIGNPOST, STOOL, WEAPON_RAC
 import { INN_FRONT, RAVEN_ROOST, WAGON, caveMouth } from "../art/realm";
 import type { Person, Piece, Place, Tree } from "../place";
 import { TULLY } from "./winterfell";
-import { T, banner, brazier, cave, court, courtWays, lampAt, lordsHall, put, rock, sconce, stand, tiles, thicken } from "./kit";
+import { T, banner, brazier, cave, court, courtWays, lampAt, lordsHall, put, rock, roseBed, sconce, stand, tiles, thicken } from "./kit";
 
 const tully = (l: Look) => bearing(l, TULLY);
 
@@ -233,6 +233,8 @@ function riverrunCourt() {
 const rrCourt = riverrunCourt();
 const rrWays = courtWays("rr", rrCourt, "riverrun-hall", RC);
 const riverrunPieces: Piece[] = [
+  ...roseBed("rr-bed-a", 4, 13, 4, 1, "red"),
+  ...roseBed("rr-bed-b", 20, 13, 4, 1, "white"),
   ...rrCourt.pieces,
   banner("rr-banner-1", TULLY, 11, 12, "The leaping trout of House Tully, silver on blue and red."),
   banner("rr-banner-2", TULLY, 16, 12, "The leaping trout of House Tully, silver on blue and red.", 2),
@@ -255,8 +257,8 @@ const riverrunPeople: Person[] = [
   { id: "blackfish", name: "Ser Brynden Tully", look: RIVER_LOOKS.blackfish, at: [6, 22], facing: 3, arm: "longsword", colors: TULLY, talk: "blackfish" },
   { id: "desmond", name: "Ser Desmond Grell", look: RIVER_LOOKS.desmond, at: [8, 24], facing: 2, arm: "sword", shield: true, colors: TULLY, talk: "desmond" },
   { id: "little-bird", name: "Little Bird", look: RIVER_LOOKS.bird, at: [20, 21], facing: 0, talk: "little-bird", when: (s) => !s.flags.birdTaken || Boolean(s.flags.hole) },
-  { id: "rr-guard-1", name: "A Tully guard", look: RIVER_LOOKS.guard, at: [12, 24], facing: 0, arm: "spear", shield: true, colors: TULLY, says: ["Lady Catelyn is in the keep, with her father. He is not well. She is not patient.", "Mind the bridge. It's wet. It's always wet. It's Riverrun."] },
-  { id: "rr-guard-2", name: "A Tully guard", look: RIVER_LOOKS.guard, at: [15, 24], facing: 0, arm: "spear", shield: true, colors: TULLY, says: ["Twelve ravens north since the spring, the maester says. Not one back.", "If you're here for the Blackfish, he's the one who isn't smiling."] },
+  { id: "rr-guard-1", name: "A Tully guard", look: RIVER_LOOKS.guard, at: [12, 15.4], facing: 0, arm: "spear", shield: true, colors: TULLY, says: ["Lady Catelyn is in the keep, with her father. He is not well. She is not patient.", "Mind the bridge. It's wet. It's always wet. It's Riverrun."] },
+  { id: "rr-guard-2", name: "A Tully guard", look: RIVER_LOOKS.guard, at: [16, 15.4], facing: 0, arm: "spear", shield: true, colors: TULLY, says: ["Twelve ravens north since the spring, the maester says. Not one back.", "If you're here for the Blackfish, he's the one who isn't smiling."] },
   { id: "boatman", name: "A boatman", look: RIVER_LOOKS.boatman, at: [10, 17], route: [[10, 17], [3, 17], [19, 21]], says: ["The river's high. It's always high when the castle wants to be left alone.", "Grey barges went down the Red Fork in the summer, sitting low. Nobody would tell me what was in them, and I'm a boatman: people tell me everything."] },
 ];
 export const riverrun: Place = {

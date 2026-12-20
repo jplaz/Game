@@ -6,6 +6,9 @@
  */
 import { terrainBuilder, tiles, type AreaSounds, type Floor, type Interior, type Terrain, type TerrainBuilder, type WallFinish } from "../../bloom/content/areas/types";
 import type { SpriteDef } from "../../bloom/engine/sprites";
+import { P } from "../../bloom/art/palette";
+import { between, hash, pick, rng } from "../../bloom/engine/core";
+import { blob, ellipse, leaf, petal, shadow, wash } from "../../bloom/engine/paint";
 import { homeRug, type RugStyle } from "../../bloom/art/rugs";
 import { lamp } from "../../bloom/art/furnish";
 import { scenerySprite } from "../../bloom/art/scenery";
@@ -373,4 +376,68 @@ export function thicken(p: Place, o: { kinds: readonly TreeKind[]; seed: number;
     n++;
   }
   return { ...p, trees };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Roses (and Dorne's flowers): one bush to a bed tile, so the beds are full and nobody walks through them.
+
+export const BLOOMS = {
+  red: ["#b8323a", "#cf474d", "#9c2530"],
+  pink: ["#e48ba0", "#f2adbd", "#d0728a"],
+  white: ["#f6f1e7", "#fffaf0", "#e8dfcf"],
+  gold: ["#eac35a", "#f4d980", "#d8a83c"],
+  flame: ["#e8823a", "#d9542e", "#f2a35a"],
+} as const;
+export type Bloom = keyof typeof BLOOMS;
+export const BLOOM_LOOK: Record<Bloom, string> = {
+  red: "Red roses, heavy-headed and smelling of summer. There is no summer in the North that smells like this.",
+  pink: "Pink roses, the color of the inside of a shell. A bee is working its way through them very methodically.",
+  white: "White roses. Not one brown petal among them. Somebody here deadheads them every morning.",
+  gold: "Golden roses, the Tyrell rose itself. They look like they were hammered out of the sun.",
+  flame: "Dornish flowers, orange and scarlet, the colors of the Martell sun. They like the heat. They are the only ones.",
+};
+
+export function roseBush(seed: number, bloom: Bloom): SpriteDef {
+  const v = seed % 4;
+  return {
+    key: `tb-rosebush-${bloom}-${v}`,
+    w: 56,
+    h: 54,
+    ax: 28,
+    ay: 47,
+    draw: (ctx) => {
+      const r = rng(hash(v, bloom.length, 4177));
+      shadow(ctx, 28, 47, 21, 5, 0.26);
+      wash(ctx, blob(r, 28, 31, 21, 16, 0.12, 11), P.leafDeep, { alpha: 0.98, edge: 0.3, soft: 1.2, light: 0.45, grainAmt: 0.25, box: [5, 13, 46, 38] });
+      for (let i = 0; i < 52; i++) {
+        const a = r() * Math.PI * 2;
+        const d = Math.sqrt(r()) * 18;
+        const x = 28 + Math.cos(a) * d;
+        const y = 31 + Math.sin(a) * d * 0.78;
+        wash(ctx, leaf(x, y, 3.4, 1.5, r() * 6.28), y < 29 && x < 30 ? pick(r, ["#7da866", "#8db674"]) : pick(r, [P.leafDark, "#456b40", P.leafDeep]), { alpha: 0.85, edge: 0.2, soft: 0, grainAmt: 0 });
+      }
+      const cols = BLOOMS[bloom];
+      for (let i = 0; i < 9; i++) {
+        const fx = 28 + between(r, -16, 16);
+        const fy = between(r, 17, 39);
+        const c = pick(r, cols);
+        const s = between(r, 2.6, 3.6);
+        for (let k = 0; k < 6; k++) wash(ctx, petal(fx, fy, s, s * 0.72, (k / 6) * Math.PI * 2 + r() * 0.4, 0.3), c, { alpha: 0.97, edge: 0.4, soft: 0 });
+        wash(ctx, ellipse(fx, fy, s * 0.42, s * 0.38), c, { alpha: 1, edge: 0.8, soft: 0 });
+      }
+    },
+  };
+}
+
+/** A bush on every tile of a bed (whose ground is already dug, "s"). */
+export function roseBed(id: string, x: number, y: number, w: number, h: number, bloom: Bloom): Piece[] {
+  const out: Piece[] = [];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out.push(put(`${id}-${i}-${j}`, roseBush(x * 7 + i * 3 + j * 5 + y, bloom), x + i, y + j - 0.08, { tiles: [[x + i, y + j]], look: BLOOM_LOOK[bloom] }));
+  return out;
+}
+
+/** A bed of roses: the ground dug, and a bush on every tile of it. */
+export function roses(b: TerrainBuilder, id: string, x: number, y: number, w: number, h: number, bloom: Bloom): Piece[] {
+  b.rect(x, y, w, h, "s");
+  return roseBed(id, x, y, w, h, bloom);
 }

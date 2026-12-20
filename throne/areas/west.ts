@@ -12,7 +12,7 @@ import { CORN_STACK, MILL, WAGON, burnedCottage, caveMouth, cog, longship } from
 import type { Person, Piece, Place, Tree } from "../place";
 import { GREYJOY } from "./winterfell";
 import { RIVER_LOOKS } from "./riverlands";
-import { banner, brazier, cave, court, courtWays, lampAt, lordsHall, put, rock, stand, tiles } from "./kit";
+import { banner, brazier, cave, court, courtWays, lampAt, lordsHall, put, rock, roseBed, stand, tiles } from "./kit";
 
 export const LANNISTER: Colors = { field: "#a3262d", charge: "#e6c25e", sigil: "lion" };
 const lannister = (l: Look) => bearing(l, LANNISTER);
@@ -171,6 +171,8 @@ function lannisportCourt() {
 const lpCourt = lannisportCourt();
 const lpWays = courtWays("lp", lpCourt, "rock-hall", LC);
 const lannisportPieces: Piece[] = [
+  ...roseBed("lp-bed-a", 4, 14, 4, 1, "gold"),
+  ...roseBed("lp-bed-b", 22, 14, 4, 1, "gold"),
   ...lpCourt.pieces,
   banner("lp-banner-1", LANNISTER, 12, 12, "The golden lion of Lannister, roaring on crimson."),
   banner("lp-banner-2", LANNISTER, 17, 12, "The golden lion of Lannister, roaring on crimson.", 2),

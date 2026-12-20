@@ -8,6 +8,7 @@
 import type { Actor } from "../actors";
 import type { Place } from "../place";
 import type { Tale } from "../realm";
+import { days } from "../travel";
 import type { Scene, Story } from "../story";
 import { CROWN_LOOKS } from "../areas/crown";
 import { RIVER_LOOKS } from "../areas/riverlands";
@@ -352,6 +353,14 @@ const theNine: Scene = async (st) => {
   st.remove("cersei");
   st.ui.banner("The tale is told", c === 0 ? "Long may you reign" : c === 1 ? "Hand of the King" : "North, to the Wall");
   await st.wait(1.2);
+  if (c === 2) {
+    st.s.day += days("kingslanding", "castleblack");
+    st.set("been:castleblack");
+    await st.go("castleblack", "road");
+    await st.tell(st.has("wallPaid")
+      ? "The iron raven on your cloak catches the morning sun. This time the gate is already open."
+      : "The last wagon rolls into the yard. Harl points to Watch Hall in the western tower.");
+  }
   await st.tell("Your tale is saved. The realm is still yours to ride: every road, every hall, every sigil-holder who wants a rematch.");
 };
 

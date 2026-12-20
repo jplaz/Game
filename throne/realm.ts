@@ -8,6 +8,8 @@ import type { Place } from "./place";
 import type { Save } from "./save";
 import type { Book, Guide, Scene, Story } from "./story";
 import { BY_SEA, days, openMap, type Stop, type StopId } from "./travel";
+import { WALL } from "./areas/wall";
+import { WALL_TALE, wallGuide } from "./tale/wall";
 import { WINTERFELL } from "./areas/winterfell";
 import { RIVERLANDS } from "./areas/riverlands";
 import { WEST } from "./areas/west";
@@ -21,7 +23,7 @@ import { TALE as SOUTH_TALE } from "./tale/south";
 import { TALE as CROWN_TALE } from "./tale/crown";
 
 /** Every place in the realm, by id. */
-export const WORLD: Readonly<Record<string, Place>> = { ...WINTERFELL, ...RIVERLANDS, ...WEST, ...SOUTH, ...CROWN };
+export const WORLD: Readonly<Record<string, Place>> = { ...WALL, ...WINTERFELL, ...RIVERLANDS, ...WEST, ...SOUTH, ...CROWN };
 
 /** A part of the tale (a region's scenes, who has something to say, its gates, its arrivals). */
 export type Tale = {
@@ -49,6 +51,7 @@ type StopInfo = {
 };
 
 export const STOPS: readonly StopInfo[] = [
+  { id: "castleblack", name: "Castle Black", region: "The Wall", note: "A ranger is missing. Seek Warden Rusk in the western tower.", place: "castleblack", arrive: "road", road: "Past the last farms of the Gift, a blue line rises until it fills the sky. The wind brings the sound of a chain turning.", known: (s) => holds(s, "wolf") || Boolean(s.flags.crowned || s.flags.wallService), done: (s) => Boolean(s.flags.wallWon) },
   { id: "winterfell", name: "Winterfell", region: "The North", note: "Home. Lord Eddard's hall, the godswood, the yard.", place: "wolfswood", arrive: "south", road: "North, up the kingsroad, through the Neck and the bogs, until the snow starts lying and does not stop.", known: () => true, done: (s) => holds(s, "wolf") },
   { id: "crossroads", name: "The Crossroads Inn", region: "The Riverlands", note: "Where the kingsroad meets the river road. Carters, gossip, and a bed for the night.", place: "crossroads", arrive: "road", road: "Down the kingsroad, through the Neck on the causeway, past Moat Cailin's broken towers and the Twins.", known: () => true, done: (s) => Boolean(s.flags.carters) },
   { id: "riverrun", name: "Riverrun", region: "The Riverlands", note: "House Tully's seat, where the rivers meet. Lady Catelyn holds the Trout Sigil.", place: "riverrun", arrive: "gate", road: "The river road west, through fields gone to seed and villages with their doors shut.", known: () => true, done: (s) => holds(s, "trout") },
@@ -68,6 +71,7 @@ const stopOf = (id: string) => STOPS.find((x) => x.id === id);
 
 /** Which stop each place is part of (for the road out of it). */
 const HERE: Record<string, StopId> = {
+  castleblack: "castleblack",
   wolfswood: "winterfell",
   crossroads: "crossroads",
   riverrun: "riverrun",
@@ -175,7 +179,7 @@ async function roadEvent(st: Story) {
 /** Out on the road: the map, where to, the days on the way, and in at the other end. */
 export async function ride(st: Story, here: StopId): Promise<boolean | { to: string; arrive: string }> {
   const s = st.s;
-  const stops: Stop[] = STOPS.filter((x) => x.id === here || x.known(s)).map((x) => ({ id: x.id, name: x.name, region: x.region, note: x.note, done: x.done?.(s) ?? false }));
+  const stops: Stop[] = STOPS.filter((x) => x.id === here || x.known(s)).map((x) => ({ id: x.id, name: x.name, region: x.region, note: x.id === "castleblack" ? wallGuide(s) ?? x.note : x.note, done: x.done?.(s) ?? false }));
   const root = document.getElementById("ui") ?? document.body;
   const to = await openMap(root, { stops, here });
   if (!to || to === here) return false;
@@ -198,6 +202,7 @@ const roadGate = async (st: Story, _e: Exit) => {
 
 /** Where you're carried if you're beaten, from each place: the nearest bed (place:arrival). */
 const REST: Record<string, string> = {
+  ...Object.fromEntries(Object.keys(WALL).map(id => [id, "watchhall:door"])),
   yard: "turret:bed",
   chamber: "turret:bed",
   hall: "turret:bed",
@@ -232,7 +237,7 @@ const REST: Record<string, string> = {
 // ---------------------------------------------------------------------------------------------
 // The whole tale
 
-const TALES: readonly Tale[] = [RIVER_TALE, WEST_TALE, SOUTH_TALE, CROWN_TALE];
+const TALES: readonly Tale[] = [WALL_TALE, RIVER_TALE, WEST_TALE, SOUTH_TALE, CROWN_TALE];
 
 // ---------------------------------------------------------------------------------------------
 // Where the tale stands (the menu's Tale page)
@@ -290,7 +295,7 @@ function guide(s: Save): Guide {
   let also: string | undefined;
   if (s.sigils.length >= 4 && f.rider && !f.recalled && !f.crowned) also = "Maester Luwin may have something to tell you, if you are ever back in his turret at Winterfell.";
   else if (holds(s, "trout") && !f.vymanTold) also = "Maester Vyman at Riverrun has been counting ravens. He would like someone to tell.";
-  return { now: nextStep(s), also, where };
+  return { now: nextStep(s), also, wall: wallGuide(s), atWall: Boolean(WALL[s.place]), where };
 }
 
 export const REALM_BOOK: Book = {

@@ -9,6 +9,7 @@ import { clamp, rgba, rng, shade } from "../bloom/engine/core";
 import { blob, closedCurve, grain, line, poly, rect, wash, type Ctx } from "../bloom/engine/paint";
 
 export type StopId =
+  | "castleblack"
   | "winterfell"
   | "crossroads"
   | "riverrun"
@@ -41,6 +42,7 @@ const P = (x: number, y: number): Pt => [70 + x * NARROW, y];
 const PS = (pts: readonly Pt[]): Pt[] => pts.map(([x, y]) => P(x, y));
 
 const AT: Record<StopId, Pt> = {
+  castleblack: P(500, 152),
   winterfell: P(450, 529),
   crossroads: P(520, 1162),
   riverrun: P(330, 1139),
@@ -76,6 +78,7 @@ export const BY_SEA: readonly StopId[] = ["pyke", "dragonstone"];
 
 /** What a place is called when nobody has said (the place you're in, if it isn't in your list). */
 const KNOWN: Record<StopId, { name: string; region: string }> = {
+  castleblack: { name: "Castle Black", region: "The Wall" },
   winterfell: { name: "Winterfell", region: "The North" },
   crossroads: { name: "The Crossroads Inn", region: "The Riverlands" },
   riverrun: { name: "Riverrun", region: "The Riverlands" },
@@ -94,6 +97,7 @@ const KNOWN: Record<StopId, { name: string; region: string }> = {
 
 /** Which side of its mark a place's name goes, so the names don't trip over each other. */
 const SIDE: Record<StopId, "l" | "r" | "b" | "t"> = {
+  castleblack: "b",
   winterfell: "r",
   crossroads: "b",
   riverrun: "l",
@@ -262,7 +266,6 @@ const FIELDS: readonly (readonly [number, number, number])[] = [
 
 /** Lesser places, painted small with their names: they're not for riding to (not yet). */
 const MARKS: readonly { at: Pt; name: string; side: "l" | "r" | "t" | "b" }[] = [
-  { at: [500, 152], name: "Castle Black", side: "b" },
   { at: [440, 860], name: "Moat Cailin", side: "r" },
   { at: [650, 812], name: "White Harbor", side: "r" },
   { at: [452, 994], name: "The Twins", side: "r" },
@@ -938,7 +941,7 @@ function paintMap(c: HTMLCanvasElement) {
       ctx.stroke();
     }
     ctx.restore();
-    for (const [x] of [[300], [500], [835]] as const) {
+    for (const [x] of [[300], [835]] as const) {
       const [tx, ty] = P(x, 151);
       tower(ctx, tx, ty - 2, 0.8);
     }
@@ -947,7 +950,7 @@ function paintMap(c: HTMLCanvasElement) {
   // Lesser places.
   for (const m of MARKS) {
     const [x, y] = P(...m.at);
-    if (m.name !== "The Eyrie" && m.name !== "Castle Black") tower(ctx, x, y + 6, 0.9);
+    if (m.name !== "The Eyrie") tower(ctx, x, y + 6, 0.9);
     const o = { size: 23, font: GARAMOND, italic: true, color: "#4d3b29", alpha: 0.92, halo: "rgba(240,230,205,0.75)" };
     ctx.font = `italic 400 23px ${GARAMOND}`;
     const w = ctx.measureText(m.name).width;
@@ -1139,6 +1142,7 @@ function ship(ctx: Ctx, x: number, y: number, s: number, flip: boolean) {
 
 type IconKind = "castle" | "city" | "cave" | "village" | "inn" | "isle";
 const ICONS: Record<StopId, { kind: IconKind; stone: string; flag?: string; flag2?: string; roof?: string }> = {
+  castleblack: { kind: "castle", stone: "#555f71", flag: "#1d232e", flag2: "#d3e9f1", roof: "#242e3c" },
   winterfell: { kind: "castle", stone: "#aeaca5", flag: "#ecebe6", flag2: "#6f757d", roof: "#5d6470" },
   crossroads: { kind: "inn", stone: "#e7d8b6" },
   riverrun: { kind: "castle", stone: "#c9a28c", flag: "#3d5f8f", flag2: "#b8231f", roof: "#8f4a3a" },
@@ -1616,7 +1620,7 @@ export function openMap(root: HTMLElement, o: { stops: readonly Stop[]; here: St
     const b = el("button", `tbm-stop${s.id === o.here ? " tbm-here" : ""}`);
     b.dataset.id = s.id;
     const isHere = s.id === o.here;
-    b.setAttribute("aria-label", `${s.name}, ${s.region}${s.done ? ", sigil won" : ""}${isHere ? ", you are here" : ""}`);
+    b.setAttribute("aria-label", `${s.name}, ${s.region}${s.done ? (s.id === "castleblack" ? ", Wall defended" : ", sigil won") : ""}${isHere ? ", you are here" : ""}`);
     if (isHere) b.append(el("span", "tbm-ring a"), el("span", "tbm-ring b"));
     else b.append(el("span", "tbm-ring s"));
     b.append(iconFor(s.id, Math.round(32 * dpr)));
@@ -1711,7 +1715,7 @@ export function openMap(root: HTMLElement, o: { stops: readonly Stop[]; here: St
       const rg = el("div", "tbm-cr");
       rg.textContent = s.region;
       paper.append(n, rg);
-      if (s.done) paper.append(el("div", "tbm-won", "Sigil won"));
+      if (s.done) paper.append(el("div", "tbm-won", s.id === "castleblack" ? "Wall defended" : "Sigil won"));
       const isHere = s.id === o.here;
       const note = el("div", "tbm-cnote");
       note.textContent = isHere ? "You are here." : (s.note ?? "");

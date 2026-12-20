@@ -306,7 +306,13 @@ export class Game {
     setWeatherSound(0, place.theme !== "inside");
     this.fade = 1;
     this.fadeTo = 0;
-    if (this.keeping) storeSave(s);
+    if (this.keeping) {
+      // Save the new coordinates together with the place, even before the next autosave.
+      s.x = x;
+      s.y = y;
+      s.facing = facing;
+      storeSave(s);
+    }
     this.hooks?.arrived(place, first);
   }
 
@@ -623,6 +629,8 @@ export class Game {
   }
   /** How close the view sits as you walk about: a little closer indoors. */
   private homeZoom(): number {
+    // Keep the tunnel and the porter in view together on a portrait screen.
+    if (this.place?.id === "castleblack") return Math.min(1.05, Math.max(.68, this.cam.viewW / (TILE * 13)));
     return Math.max(this.place?.theme === "inside" ? 1.2 : 1.05, this.fillZoom());
   }
   /** As far out as you can pinch: the whole place in view (Bloom's own limit, where that's further). */

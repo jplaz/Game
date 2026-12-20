@@ -149,7 +149,17 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 
 /* The title. */
 #title { position: fixed; inset: 0; z-index: 30; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: radial-gradient(ellipse at 50% 40%, rgba(16,12,10,.25), rgba(16,12,10,.85)); }
-#title.on { display: flex; }
+#title.on { display: flex; overflow-y: auto; touch-action: pan-y; justify-content: safe center; }
+#title > * { flex-shrink: 0; }
+#title .btn.north { background: linear-gradient(#39566c, #182d40); border-color: #b5d4dd; color: #f3faff; }
+#title .slot-note { font-size: 15px; color: #d6e9f3; margin-top: -5px; text-shadow: 0 1px 4px #101921; }
+.maker .back { display: block; margin: 4px auto 0; padding: 12px 20px; font-size: 16px; color: #fff2d9; }
+@media (max-height: 680px) {
+  #title .preview { width: 84px; height: 90px; }
+  #title .sw { width: 33px; height: 33px; }
+  #title .swatches { gap: 7px; }
+}
+#placecard.on ~ #toasts { top: calc(148px + var(--safe-t)); }
 #title h1 { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: clamp(38px, 11vw, 64px); letter-spacing: .12em; margin: 0; color: #fbf1d8; text-shadow: 0 4px 24px rgba(0,0,0,.9), 0 0 2px #000; line-height: 1.05; }
 #title .tag { font-style: italic; font-size: 19px; color: var(--gold2); margin: 10px 0 34px; text-shadow: 0 2px 10px #000; }
 #title .stack { display: flex; flex-direction: column; gap: 12px; width: min(320px, 86vw); }

@@ -117,11 +117,20 @@ function title(ui: UI, game: Game) {
     stack.replaceWith(sure);
   });
   stack.append(fresh);
+  const northern = loadSave("wall");
+  const wall = el("button", "btn north", northern ? `Continue the Wall · ${northern.name}` : "Start at the Wall");
+  wall.addEventListener("click", () => {
+    resumeAudio();
+    if (!northern) return maker(ui, game, "wall");
+    t.classList.remove("on");
+    play(northern, game, ui);
+  });
+  stack.append(wall, el("div", "slot-note", "Castle Black · Separate save"));
   t.append(h, el("div", "tag", "Winter is coming. Ride before it does."), stack, el("div", "fine", "Tap the ground to walk, and people to talk. Fights happen right where you stand."));
 }
 
 /** Who you are: a name, a lord's son or daughter, hair, skin. */
-function maker(ui: UI, game: Game) {
+function maker(ui: UI, game: Game, slot?: Save["slot"]) {
   const t = ui.titleEl;
   t.replaceChildren();
   let as: "lord" | "lady" = "lord";
@@ -167,18 +176,34 @@ function maker(ui: UI, game: Game) {
     });
     return row;
   };
-  const begin = el("button", "btn", "Begin");
+  const begin = el("button", "btn", slot ? "Ride to Castle Black" : "Begin");
   begin.style.marginTop = "18px";
   begin.style.width = "100%";
   begin.addEventListener("click", () => {
     const n = name.value.trim() || (as === "lord" ? "Rowan" : "Alys");
     const s = newSave(n, lookFor(as, hair, skin));
+    if (slot === "wall") {
+      // The alternate opening resumes just after Winterfell, with the south road still open.
+      s.slot = slot;
+      s.place = "castleblack";
+      s.flags = { opened: true, heardTheRaven: true, rider: true, joryBeaten: true, houseName: "House Stark", seat: "Winterfell", words: "Winter is Coming", "been:castleblack": true };
+      s.sigils.push("wolf");
+      s.level = 5;
+      s.hp = s.maxHp = 50;
+      s.arm = "sword";
+      s.shield = true;
+      s.items = { bandage: 6, "raven scroll": 1, "sigil banner": 1 };
+      s.beasts.push(newBeast("pup", "Flint", "castleblack", { level: 4 }));
+    }
     storeSave(s);
     t.classList.remove("on");
     play(s, game, ui);
   });
   const lab = (text: string) => el("label", "", text);
   box.append(preview, lab("Your name"), name, lab("You are"), seg, lab("Hair"), swatches(HAIRS.slice(0, 7), hair, (i) => (hair = i)), lab("Skin"), swatches(SKINS, skin, (i) => (skin = i)), begin);
+  const back = el("button", "back", "Back to title");
+  back.addEventListener("click", () => title(ui, game));
+  box.append(back);
   t.append(box);
   draw();
 }

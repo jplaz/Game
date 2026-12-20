@@ -8,6 +8,8 @@ import type { BeastRec } from "./pack";
 
 export type Save = {
   v: 3;
+  /** The optional Castle Black start has its own slot. Existing tales keep their key. */
+  slot?: "wall";
   name: string;
   look: Look;
   place: string;
@@ -72,12 +74,16 @@ export function newSave(name: string, look: Look): Save {
   };
 }
 
-export function loadSave(): Save | null {
+function key(slot?: Save["slot"]) {
+  return slot === "wall" ? KEY + "-wall" : KEY;
+}
+
+export function loadSave(slot?: Save["slot"]): Save | null {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(key(slot));
     if (!raw) return null;
     const s = JSON.parse(raw) as Save;
-    return s && s.v === 3 ? s : null;
+    return s && s.v === 3 && s.slot === slot ? s : null;
   } catch {
     return null;
   }
@@ -85,15 +91,15 @@ export function loadSave(): Save | null {
 
 export function storeSave(s: Save) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(key(s.slot), JSON.stringify(s));
   } catch {
     // (Nowhere to keep it here: the game goes on, and simply starts afresh next time.)
   }
 }
 
-export function clearSave() {
+export function clearSave(slot?: Save["slot"]) {
   try {
-    localStorage.removeItem(KEY);
+    localStorage.removeItem(key(slot));
   } catch {
     // (As above.)
   }

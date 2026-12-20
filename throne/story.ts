@@ -36,6 +36,8 @@ export type Guide = {
   now: string;
   /** Something else worth doing, if there is something. */
   also?: string;
+  wall?: string;
+  atWall?: boolean;
   /** For each sigil you don't hold yet: who holds it and where (or what puts it on your map). */
   where: Record<string, string>;
 };
@@ -552,10 +554,18 @@ export class Story {
         root.append(el("h2", "", this.s.name), el("div", "sub", `${String(this.s.flags.houseName ?? "A ward of Winterfell")} · Day ${this.s.day}`), tabs, body);
         draw();
       });
+      if (pick === "title") {
+        this.s.x = this.game.me.x;
+        this.s.y = this.game.me.y;
+        this.s.facing = this.game.me.facing;
+        storeSave(this.s);
+        location.reload();
+      }
       if (pick === "new") {
         const c = await this.choose(["Begin again", "Keep this tale"], "Begin again? This tale will be lost.");
         if (c === 0) {
-          clearSave();
+          this.game.onTick = null;
+          clearSave(this.s.slot);
           location.reload();
         }
       }
@@ -614,8 +624,14 @@ export class Story {
       const g = this.book.guide?.(s);
       if (g) {
         const now = el("div", "now");
-        now.append(el("div", "k", "Now"), el("div", "", g.now));
+        now.append(el("div", "k", g.atWall ? "The realm" : "Now"), el("div", "", g.now));
         out.push(now);
+        if (g.wall) {
+          const watch = el("div", "now");
+          watch.append(el("div", "k", "The Wall"), el("div", "", g.wall));
+          if (g.atWall) out.unshift(watch);
+          else out.push(watch);
+        }
         if (g.also) out.push(el("div", "also", g.also));
       }
       const grid = el("div", "sig");
@@ -645,14 +661,20 @@ export class Story {
       return out;
     }
     const acts = el("div", "acts");
-    const again = el("button", "btn light", "Begin a new tale");
+    const again = el("button", "btn light", s.slot === "wall" ? "Reset the Wall save" : "Begin a new tale");
     again.addEventListener("click", () => close("new"));
-    acts.append(again);
+    const title = el("button", "btn", "Save and return to title");
+    title.addEventListener("click", () => close("title"));
+    acts.append(title, again);
     return [el("div", "sub", "Your tale is kept on this device as you go."), acts];
   }
 }
 
 const ITEM_NOTE: Record<string, string> = {
+  "black cloak": "Your place in the Night's Watch for the season.",
+  dragonglass: "Arrowheads from the Fist. Old Tev at Castle Black can set one in steel.",
+  "iron raven": "Awarded for holding the Wall.",
+  "ranger's horn": "Your command as First Ranger.",
   bandage: "Binds a wound in a fight (+12 health and more).",
   "raven scroll": "Maester Luwin's letter of passage, sealed in grey wax.",
   "stark signet": "Lord Eddard's signet: a bed at any inn in the North.",
